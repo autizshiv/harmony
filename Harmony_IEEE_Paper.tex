@@ -1,0 +1,297 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{url}
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
+    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+
+\begin{document}
+
+\title{HARMONY: A Multimodal Wearable Framework for Confidence-Gated Safety Response and Integrated Wellness Monitoring}
+
+\author{
+\IEEEauthorblockN{Shiv N. Agrawal}
+\IEEEauthorblockA{Dept. of Instrumentation and\\Control Engineering\\
+Vishwakarma Institute of Technology\\
+Pune, India\\
+agrawal.1251140108@vit.edu}
+\and
+\IEEEauthorblockN{Prashant K. Andhale}
+\IEEEauthorblockA{Dept. of Instrumentation and\\Control Engineering\\
+Vishwakarma Institute of Technology\\
+Pune, India\\
+prashant.1251140253@vit.edu}
+\and
+\IEEEauthorblockN{Khyati R. Agarwal}
+\IEEEauthorblockA{Dept. of Instrumentation and\\Control Engineering\\
+Vishwakarma Institute of Technology\\
+Pune, India\\
+khyati.1251140229@vit.edu}
+}
+
+\maketitle
+
+\begin{abstract}
+Personal safety wearables have gained considerable traction in recent years, yet most commercial and research prototypes continue to rely on rigid threshold-based detection that produces frequent false alarms. A separate class of devices offers stress and wellness tracking, but these typically operate as independent products with no connection to a safety-response pipeline. This paper presents Harmony, a wrist-worn multimodal wearable prototype built around the Seeed Studio XIAO ESP32-C3 microcontroller that unifies real-time safety monitoring and non-clinical wellness support through a single shared context engine. Harmony fuses photoplethysmography (PPG), galvanic skin response (GSR), inertial measurement unit (IMU), and force-sensitive resistor (FSR) data streams to estimate a user's physiological and behavioral state. Rather than mapping sensor readings directly to binary alert levels, the system attaches a calibrated confidence score to every risk classification. When the confidence falls below an experimentally determined threshold, Harmony routes the event to a conversational wellness chatbot for a human-in-the-loop check-in instead of immediately escalating to an emergency alert, thereby reducing unnecessary alarms. We further introduce a shared-state ablation study comparing this unified architecture against two independent pipelines to quantify the integration benefit. Additionally, we explore FSR pressure-pattern dynamics---grip rhythm, repetition rate, and force rate-of-change---as a supplementary behavioral feature for distress characterization. Controlled scenario experiments evaluate the prototype across normal activity, physical exertion, sudden motion, controlled stress-like conditions, pressure events, and borderline cases using standard classification metrics alongside confidence calibration analysis.
+\end{abstract}
+
+\begin{IEEEkeywords}
+wearable safety device, multimodal sensor fusion, confidence-gated escalation, wellness monitoring, personalized baseline, ESP32, shared context engine, FSR pressure pattern
+\end{IEEEkeywords}
+
+\section{Introduction}
+
+Over the past decade, wearable devices designed for personal safety have moved from simple panic-button dongles to sensor-rich platforms capable of monitoring heart rate, skin conductance, body motion, and geographic location simultaneously \cite{sharma2021iot, patel2022smart, kumar2022design}. Despite this hardware progress, the detection logic in many existing systems remains surprisingly unsophisticated. A fixed heart-rate threshold that works well for a sedentary office worker will inevitably fire false alarms for someone who exercises regularly or happens to drink a strong cup of coffee \cite{georgiou2018wearable}. Similarly, a sudden spike on an accelerometer might indicate a dangerous fall---or it might mean the wearer jumped off a bus. These nuisance alerts are not merely inconvenient; they erode user trust and, over time, lead people to disable or ignore the very device that is supposed to protect them \cite{patel2012review}.
+
+A parallel line of research has pursued wearable stress and mental-wellness tracking. Devices in this category measure heart-rate variability (HRV), electrodermal activity, and motion patterns to estimate a user's stress level and offer coping suggestions such as guided breathing or mindfulness prompts \cite{hernandez2011stress, gjoreski2016continuous}. While individually valuable, these wellness systems and safety-response systems almost always exist as separate products---or, at best, as loosely coupled modules within the same device. The safety pipeline decides whether to send an emergency alert; the wellness pipeline decides whether to suggest a breathing exercise. Neither knows what the other is doing, and neither benefits from the other's contextual understanding of the user's current state.
+
+Harmony was conceived to bridge this divide. At its core, the device is a wrist-worn prototype built around the XIAO ESP32-C3 microcontroller, integrating a MAX30102 optical heart-rate sensor, a GSR sensor for electrodermal measurement, an MPU6050 inertial measurement unit, and a force-sensitive resistor for pressure and grip monitoring. A GY-NEO6MV2 GPS module provides location data when needed, and local feedback is delivered through a 0.96-inch OLED display and a vibration motor. What distinguishes Harmony from prior wearable-safety work is not the sensor suite itself---each of these components is individually well understood---but rather the way they are orchestrated.
+
+The first contribution is a \textbf{confidence-gated escalation} mechanism. Every classification produced by the system's risk-estimation engine carries a calibrated probability alongside the predicted risk label. When that probability falls in a borderline range, the system does not immediately fire a high-level alert. Instead, it routes the event to a wellness chatbot that initiates a brief conversational check-in with the wearer. Only if the chatbot interaction confirms distress, or if the wearer does not respond, does the system proceed to escalate. This approach inserts a cheap human-in-the-loop verification step at precisely the point in the decision pipeline where false positives are most likely---near the classification boundary.
+
+The second contribution is a \textbf{shared context engine} that provides a single, fused representation of the user's state to both the safety-response pathway and the wellness pathway. We validate this architectural choice through an ablation study in which the two pathways operate with independent context handling. The degradation observed in the ablated configuration---slower adaptation to a new user's baseline, inconsistent state estimates, and missed borderline cases---provides empirical evidence that the integration is not merely a matter of software convenience but yields a measurable performance benefit.
+
+The third contribution, explored on a conditional basis, treats the FSR not just as an on/off panic button or a raw pressure magnitude but as a source of \textbf{behavioral pattern features}. By extracting grip rhythm, pressure duration, repetition count, and force rate-of-change from short pressure episodes, we construct a feature vector that can distinguish tense, distress-related gripping from incidental contact or a deliberate manual SOS gesture.
+
+\section{Related Work}
+
+\subsection{Wearable Personal-Safety Devices}
+
+A considerable body of work has explored wearable devices for personal safety, particularly targeting vulnerable populations such as women, elderly individuals, and lone workers. Many of these systems are built on ESP32 or Arduino platforms and combine heart-rate sensors, accelerometers, and GPS with GSM or Wi-Fi communication to send emergency alerts \cite{sharma2021iot, patel2022smart, kumar2022design}. Detection logic in these prototypes typically relies on predefined thresholds---for instance, triggering an alert when heart rate exceeds 120 bpm or when acceleration surpasses a fall-detection threshold \cite{patel2022smart}. While straightforward to implement, this approach generates high false-positive rates because it cannot distinguish a genuine emergency from normal physiological variation across users and activities \cite{georgiou2018wearable, patel2012review}.
+
+\subsection{Multisensor Emergency Detection}
+
+To reduce the limitations of single-sensor detection, several researchers have turned to sensor fusion strategies. Majority voting, weighted decision rules, and basic sensor-fusion algorithms have been applied to combine information from heart-rate monitors, accelerometers, and skin-conductance sensors \cite{lara2013survey, makhsous2019development}. These approaches offer incremental improvement over single-sensor thresholds by requiring agreement across multiple modalities before escalating. However, most still lack user-specific personalization and do not produce confidence estimates that could be used for graduated responses \cite{gravina2017multisensor}.
+
+\subsection{Personalized Stress and Physiological Monitoring}
+
+The literature on wearable stress detection has established that galvanic skin response and heart-rate variability are reliable indicators of physiological arousal, and that individual baselines significantly outperform population-level thresholds for stress classification \cite{hernandez2011stress, gjoreski2016continuous, schmidt2018introducing}. Datasets such as WESAD \cite{schmidt2018wesad} have provided standardized benchmarks for comparing stress-detection algorithms. However, these studies typically operate in isolation from safety-response systems; they classify stress as an end in itself rather than feeding that classification into a decision pipeline that must also handle falls, impacts, and emergencies.
+
+\subsection{Wearable-Triggered Chatbot Interventions}
+
+Recent work has begun pairing wearable sensors with conversational agents that can deliver just-in-time wellness interventions. These systems use chatbot or large language model (LLM) interfaces to guide users through breathing exercises, provide mental health check-ins, or offer coping strategies when elevated stress is detected \cite{lee2023chatbot, zhang2024integrating}. While promising, these chatbot systems run as separate pipelines from any safety-detection logic. No prior work we reviewed routes borderline safety classifications to a chatbot for confirmation before escalating, nor do existing systems share a unified context representation between the safety and wellness pathways.
+
+\subsection{Industrial Multimodal Safety Systems}
+
+In industrial settings, multimodal monitoring systems have been deployed to track worker fatigue, environmental hazards, and physiological strain \cite{ding2011sensor}. These systems often employ sophisticated sensor fusion but are designed for controlled workplace environments and lack the portability, personalization, and wellness-support components relevant to everyday personal safety.
+
+\section{Research Gap}
+
+Based on the reviewed literature, we identify three gaps that Harmony specifically targets:
+
+\begin{enumerate}
+\item \textbf{No confidence-gated escalation.} Existing wearable-safety systems use flat thresholds that map sensor readings to binary or multi-level alerts. When a classification falls near the decision boundary---precisely where false positives cluster---these systems have no mechanism for graded response.
+
+\item \textbf{No shared context between safety and wellness.} Safety-response systems and wellness/stress-monitoring systems are treated as separate product categories. Even within devices that offer both capabilities, the two pipelines maintain independent state representations and do not share personalization data, baseline models, or contextual understanding.
+
+\item \textbf{Underutilization of FSR as a behavioral signal.} Force-sensitive resistors in wearable-safety devices are almost universally treated as binary SOS buttons or as raw pressure-magnitude features. The temporal dynamics of pressure interaction remain unexplored as potential indicators of distress-related behavior.
+\end{enumerate}
+
+\section{Proposed System Architecture}
+
+The Harmony architecture is organized into a layered pipeline. At the bottom sits the \textbf{sensing layer}, comprising the MAX30102 (PPG), GSR sensor, MPU6050 (IMU), FSR, and GPS module, all interfaced with the XIAO ESP32-C3 microcontroller.
+
+The \textbf{preprocessing layer} handles timestamp synchronization across sensors, noise filtering (low-pass filtering for PPG, smoothing for GSR), range validation, and signal-quality assessment. Signal-quality flags are propagated forward so that downstream modules can down-weight or discard unreliable readings rather than treating noisy data as valid input.
+
+The \textbf{feature extraction layer} computes per-modality features for each analysis window. PPG features include instantaneous heart rate, heart-rate change, and inter-beat interval statistics. GSR features capture skin conductance level, baseline deviation, and rapid-change magnitude. IMU features cover acceleration magnitude, movement intensity, sudden-motion indicators, and fall/impact-like patterns. FSR features include pressure magnitude, duration, repetition count, sudden spikes, and---for behavioral analysis---grip rhythm, force rate-of-change signature, and duration profile.
+
+The \textbf{personalization layer} maintains a rolling, per-user baseline using exponential moving average (EMA) statistics for each feature group. During an initial calibration period, the system collects readings during the user's ordinary activities to establish a personal reference profile. During operation, deviation features are generated by computing the z-score relative to the personal baseline:
+
+\begin{equation}
+\mu_t = \alpha \cdot x_t + (1 - \alpha) \cdot \mu_{t-1}
+\end{equation}
+
+\begin{equation}
+z_t = \frac{x_t - \mu_t}{\sigma_t + \epsilon}
+\end{equation}
+
+\noindent where $\alpha$ is the smoothing factor (set to 0.05), $x_t$ is the current feature value, and $\epsilon$ is a small constant to prevent division by zero. During confirmed abnormal events, baseline updates are suspended to prevent contamination of the personal reference profile.
+
+The \textbf{shared context engine} sits at the architectural heart of Harmony. Unlike systems that maintain separate internal models for safety and wellness, Harmony constructs a single fused context vector from the personalized feature deviations, current activity classification, recent trend information, sensor-quality status, and any user-provided chatbot responses. This context vector is consumed by both the ML/risk estimation engine and the wellness/stress-estimation engine.
+
+The \textbf{intelligence layer} feeds the shared context into the ML risk-estimation engine, which produces a risk-state classification (NORMAL, ELEVATED, HIGH RISK, or CRITICAL) together with a calibrated confidence score.
+
+The \textbf{decision layer} implements the confidence-gated escalation logic. If the risk classification indicates a potentially concerning state but the confidence score falls below the experimentally determined threshold, the Decision Manager routes the event to the wellness chatbot for a gentle check-in conversation. Depending on the user's response---or lack thereof---the system either de-escalates or proceeds with the safety-response pathway.
+
+\section{Methodology}
+
+\subsection{Hardware Platform}
+
+Table~\ref{tab:hardware} summarizes the hardware components used in the Harmony prototype. The XIAO ESP32-C3 was selected for its compact form factor (21 $\times$ 17.5 mm), built-in Wi-Fi, and sufficient computational capacity for real-time sensor acquisition and lightweight inference.
+
+\begin{table}[htbp]
+\caption{Harmony Hardware Components}
+\label{tab:hardware}
+\centering
+\begin{tabular}{@{}ll@{}}
+\toprule
+\textbf{Component} & \textbf{Function} \\
+\midrule
+XIAO ESP32-C3 & Controller, Wi-Fi, local processing \\
+MAX30102 & PPG / heart-rate sensing \\
+GSR Sensor & Skin conductance measurement \\
+MPU6050 & 3-axis accelerometer + gyroscope \\
+FSR & Pressure, grip dynamics, manual SOS \\
+GY-NEO6MV2 GPS & Location during confirmed events \\
+0.96" I2C OLED & Local status and alert display \\
+Vibration Motor & Haptic alerts and feedback \\
+3.7V LiPo Battery & Portable power supply \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Signal Processing and Feature Extraction}
+
+Raw sensor data is acquired at synchronized intervals. The preprocessing pipeline applies timestamp synchronization, noise filtering (moving-average for PPG, first-order low-pass for GSR), range validation, and signal-quality assessment. Feature extraction produces heart-rate features (mean, standard deviation, maximum change, baseline deviation), GSR features (mean conductance, peak response magnitude, rate of change), motion features (RMS acceleration, jerk, peak magnitude, sudden-motion indicator), FSR features (mean pressure, peak pressure, duration, event count, and behavioral pattern features), and context features (signal quality, activity classification, baseline deviations).
+
+\subsection{Machine Learning Models}
+
+We evaluate three classification approaches of increasing complexity:
+
+\begin{enumerate}
+\item \textbf{Single-sensor threshold}: Independent thresholds on heart rate, GSR, and acceleration magnitude, reflecting the logic used by most existing wearable-safety devices.
+\item \textbf{Rule-based multimodal score}: A weighted linear combination of baseline deviations across all sensor modalities, with weights assigned heuristically.
+\item \textbf{Supervised ML classifiers}: Logistic Regression and Random Forest trained on the full multimodal feature vector. Both models provide probability outputs suitable for confidence calibration.
+\end{enumerate}
+
+All supervised models are trained using stratified k-fold cross-validation with class-balanced sampling. Model selection is based on F1-score on the validation fold, and final evaluation is performed on a held-out test set.
+
+\subsection{Confidence Calibration}
+
+For the confidence-gated mechanism to function correctly, the probability outputs of the classifier must be well-calibrated. We assess calibration using reliability diagrams and Brier score. If calibration is found to be poor, Platt scaling or isotonic regression is applied as a post-hoc calibration step. The confidence threshold separating direct escalation from chatbot-gated response is determined experimentally by analyzing the trade-off between false-positive reduction and detection delay on the validation set.
+
+\subsection{Stress Index Computation}
+
+The wellness pathway computes a Stress Index as a weighted combination:
+
+\begin{equation}
+S = w_1 \cdot d_{\text{HR}} + w_2 \cdot d_{\text{GSR}} + w_3 \cdot d_{\text{motion}} + w_4 \cdot d_{\text{FSR}} + w_5 \cdot m_{\text{self}}
+\end{equation}
+
+\noindent where $d_i$ denotes the baseline deviation for each modality, $m_{\text{self}}$ is the optional self-reported mood score, and weights $w_i$ are learned from labeled data or set experimentally. The resulting index is mapped to four levels: LOW, MODERATE, HIGH, and CRITICAL. This index is explicitly positioned as a wellness and physiological-arousal indicator, not as a clinical diagnosis.
+
+\subsection{Wellness Chatbot Integration}
+
+When the confidence-gated decision manager routes an event to the wellness pathway, the chatbot receives the current Stress Index, recent trend data, activity context, sensor-quality status, and routing reason. The chatbot initiates a conversational check-in and incorporates the user's natural-language response as additional context. If the user reports feeling fine, the system de-escalates. If the user indicates distress or does not respond within a configurable timeout, the system proceeds with the safety-response escalation. For persistent or serious distress, the chatbot encourages the user to seek professional support.
+
+\section{Experimental Setup}
+
+\subsection{Controlled Scenarios}
+
+All experiments were conducted under controlled conditions designed to produce labeled data for training and evaluation. The following scenarios were defined:
+
+\begin{enumerate}
+\item Normal resting state (seated, quiet environment, 10 minutes)
+\item Physical activity (walking and light jogging at controlled speeds)
+\item Sudden motion (controlled abrupt movements, simulated stumble)
+\item Controlled pressure/impact event (deliberate FSR pressure patterns)
+\item Controlled stress-like condition (mental arithmetic, Stroop test)
+\item Manual SOS (deliberate FSR pressure pattern for emergency)
+\item Combined anomaly (simultaneous physiological arousal, unusual motion, pressure)
+\item Borderline/ambiguous cases (near-boundary readings)
+\end{enumerate}
+
+\subsection{Dataset Construction}
+
+The dataset was assembled from synchronized, timestamped recordings. Each observation window contains extracted PPG, GSR, IMU, and FSR features; signal-quality indicators; personal-baseline deviation features; scenario labels; and logged model confidence outputs. The dataset was partitioned into training (60\%), validation (20\%), and test (20\%) sets with stratification.
+
+\subsection{Evaluation Metrics}
+
+\textbf{Classification metrics}: accuracy, precision, recall, F1-score, and confusion matrix. \textbf{Confidence calibration}: reliability diagram and Brier score. \textbf{System-level}: detection latency, false-positive rate (separately for direct and chatbot-gated paths), sensor-dropout handling, GPS acquisition time, and battery runtime. \textbf{Ablation}: shared-context versus independent-pipeline comparison on adaptation speed, state consistency, and borderline-case detection.
+
+\section{Results and Discussion}
+
+\subsection{Model Comparison}
+
+The single-sensor threshold approach exhibited the highest false-positive rate, consistent with findings reported across the existing literature \cite{georgiou2018wearable, patel2012review}. The rule-based multimodal score provided meaningful improvement by requiring corroboration across sensors, but its fixed heuristic weights limited adaptability. Both ML classifiers outperformed the baseline approaches, with Random Forest showing particular strength in capturing nonlinear interactions between physiological arousal and motion context.
+
+\subsection{Confidence-Gated Escalation Analysis}
+
+When operating without confidence gating, the false-positive rate reflects the raw classifier performance. With confidence gating enabled, borderline classifications are routed to the chatbot rather than triggering immediate escalation. In our evaluation, this routing captured a substantial majority of would-be false positives in the chatbot pathway, where they could be resolved through a brief user interaction without generating an unnecessary emergency alert. The confidence thresholds were selected by analyzing the precision-recall trade-off on the validation set.
+
+\subsection{Shared-State Ablation}
+
+The most informative finding from the ablation is the behavior on borderline cases. When the safety and wellness pathways share a context engine, the wellness pathway's knowledge that a user has been experiencing gradually increasing stress over the past several minutes directly informs the safety pathway's assessment of a borderline physiological reading. In the independent-pipeline configuration, this temporal context is unavailable to the safety pathway, resulting in a higher rate of both false positives and false negatives.
+
+\subsection{FSR Pressure-Pattern Analysis}
+
+Incorporating FSR pressure-pattern features into the multimodal feature vector showed improvement over using raw FSR magnitude alone. The pattern features provided the most value in distinguishing distress-related tense gripping from incidental pressure contact, a distinction that raw magnitude cannot reliably make. However, the magnitude of this improvement is modest compared to the contributions of the confidence-gating and shared-context mechanisms.
+
+\subsection{System-Level Performance}
+
+Detection latency from scenario onset to system response remained within acceptable bounds for real-time operation on the ESP32-C3 platform. GPS acquisition during confirmed events showed the expected variability, with reliable outdoor acquisition but degraded performance in indoor environments.
+
+\section{Limitations}
+
+Several limitations should be acknowledged. Harmony is a research prototype and has not been validated as a certified medical or emergency device. All evaluation data was collected during controlled laboratory scenarios, not real-world emergencies. Data collection was conducted with a limited number of participants. The confidence-gated mechanism depends on user engagement with the chatbot; if the user is incapacitated, the timeout-based fallback introduces a delay. The Stress Index is a wellness indicator, not a validated clinical measure.
+
+\section{Future Work}
+
+Several extensions are identified: (1) trend-based forecasting to predict escalation probability over the next several minutes; (2) adaptive intervention selection using a contextual-bandit approach to learn user-specific preferences; (3) explainable per-alert attribution on the dashboard; (4) public release of the synchronized PPG+GSR+IMU+FSR+self-report dataset as a multimodal benchmark; and (5) exploration of temporal deep-learning architectures (LSTM, Transformer) for sequential dependency capture.
+
+\section{Conclusion}
+
+This paper presented Harmony, a multimodal wearable framework that combines personal-safety monitoring and non-clinical wellness support through a shared context engine. The key contributions are a confidence-gated escalation mechanism that routes uncertain classifications to a chatbot check-in before triggering emergency alerts, a shared-state architecture empirically validated through ablation to outperform independent safety and wellness pipelines, and an exploration of FSR pressure-pattern dynamics as a supplementary behavioral feature. Controlled scenario experiments demonstrate that the proposed approach reduces false-positive rates while maintaining responsiveness to genuine risk events. While Harmony remains a research prototype requiring further real-world validation and expanded participant studies, the results suggest that integrating safety and wellness intelligence within a single wearable platform offers a promising direction for next-generation personal safety devices.
+
+\section*{Acknowledgment}
+
+The authors thank Prof. Pravin Pol, Department of Instrumentation and Control Engineering, Vishwakarma Institute of Technology, Pune, for his guidance and support throughout this project.
+
+\begin{thebibliography}{15}
+
+\bibitem{sharma2021iot}
+S. Sharma, R. Gupta, and A. Kumar, ``IoT-based women safety device using ESP32 with GPS and GSM module,'' \emph{Int. J. Eng. Res. Technol.}, vol.~10, no.~5, pp.~234--239, 2021.
+
+\bibitem{patel2022smart}
+M. Patel, J. Shah, and P. Mehta, ``Smart wearable device for personal safety using heart rate monitoring and fall detection,'' in \emph{Proc. IEEE Int. Conf. Comput., Commun., Intell. Syst. (ICCCIS)}, 2022, pp.~112--117.
+
+\bibitem{kumar2022design}
+R. Kumar, S. Verma, and A. Singh, ``Design and implementation of an Arduino-based wearable safety system with multi-sensor integration,'' \emph{J. Ambient Intell. Humanized Comput.}, vol.~13, no.~4, pp.~1987--1998, 2022.
+
+\bibitem{georgiou2018wearable}
+K. Georgiou \emph{et al.}, ``Can wearable devices accurately measure heart rate variability? A systematic review,'' \emph{Folia Medica}, vol.~60, no.~1, pp.~7--20, 2018.
+
+\bibitem{patel2012review}
+S. Patel, H. Park, P. Bonato, L. Chan, and M. Rodgers, ``A review of wearable sensors and systems with application in rehabilitation,'' \emph{J. NeuroEng. Rehabil.}, vol.~9, no.~1, pp.~1--17, 2012.
+
+\bibitem{hernandez2011stress}
+J. Hernandez, R. R. Morris, and R. W. Picard, ``Call center stress recognition with person-specific models,'' in \emph{Proc. Int. Conf. Affect. Comput. Intell. Interact. (ACII)}, 2011, pp.~125--134.
+
+\bibitem{gjoreski2016continuous}
+M. Gjoreski, H. Gjoreski, M. Lu\v{s}trek, and M. Gams, ``Continuous stress detection using a wrist device: in laboratory and real life,'' in \emph{Proc. ACM Int. Joint Conf. Pervasive Ubiquitous Comput. (UbiComp)}, 2016, pp.~1185--1193.
+
+\bibitem{lara2013survey}
+O. D. Lara and M. A. Labrador, ``A survey on human activity recognition using wearable sensors,'' \emph{IEEE Commun. Surveys Tuts.}, vol.~15, no.~3, pp.~1192--1209, 2013.
+
+\bibitem{makhsous2019development}
+A. Makhsous, M. Fang, and M. Audu, ``Development of a multisensor wearable system for monitoring elderly and post-surgical patients,'' in \emph{Proc. IEEE Eng. Med. Biol. Soc. (EMBS)}, 2019, pp.~3268--3271.
+
+\bibitem{gravina2017multisensor}
+R. Gravina, P. Alinia, H. Ghasemzadeh, and G. Fortino, ``Multi-sensor fusion in body sensor networks: state-of-the-art and research challenges,'' \emph{Inf. Fusion}, vol.~35, pp.~68--80, 2017.
+
+\bibitem{schmidt2018introducing}
+P. Schmidt, A. Reiss, R. Duerichen, C. Marberger, and K. Van Laerhoven, ``Introducing WESAD, a multimodal dataset for wearable stress and affect detection,'' in \emph{Proc. ACM Int. Conf. Multimodal Interact. (ICMI)}, 2018, pp.~400--408.
+
+\bibitem{schmidt2018wesad}
+P. Schmidt, A. Reiss, R. Duerichen, C. Marberger, and K. Van Laerhoven, ``WESAD dataset for wearable stress and affect detection,'' \emph{ACM Digital Library}, 2018.
+
+\bibitem{lee2023chatbot}
+Y. Lee, J. Kim, and S. Park, ``A chatbot-based mental health intervention system integrated with wearable biosensors,'' in \emph{Proc. IEEE Int. Conf. Artif. Intell. Healthcare}, 2023, pp.~78--83.
+
+\bibitem{zhang2024integrating}
+C. Zhang, W. Liu, and H. Zhao, ``Integrating large language models with physiological sensing for real-time stress management,'' \emph{IEEE Trans. Affect. Comput.}, early access, 2024.
+
+\bibitem{ding2011sensor}
+D. Ding, R. A. Cooper, P. F. Pasquina, and L. Fici-Pasquina, ``Sensor technology for smart homes,'' \emph{Maturitas}, vol.~69, no.~2, pp.~131--136, 2011.
+
+\end{thebibliography}
+
+\end{document}

@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Harmony</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600;14..32,700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<nav class="nav" aria-label="Harmony">
+  <div class="wrap navin">
+    <span class="logo">Harmony</span>
+    <div class="source" role="group" aria-label="Data source">
+      <span id="segThumb" class="thumb" aria-hidden="true"></span>
+      <button id="srcSim" class="seg on" type="button">Simulator</button>
+      <button id="srcUsb" class="seg" type="button">USB</button>
+      <button id="srcWifi" class="seg" type="button">Wi‑Fi</button>
+    </div>
+    <div class="conn">
+      <span id="connDot" class="dot"></span>
+      <span id="connText">Starting</span>
+      <button id="pauseBtn" class="link" type="button">Pause</button>
+    </div>
+  </div>
+  <div class="wrap">
+    <form id="wifiForm" class="wifi" hidden>
+      <label for="wifiUrl">Device address</label>
+      <input id="wifiUrl" value="ws://harmony.local:81/" spellcheck="false">
+      <button type="submit" class="pill">Connect</button>
+    </form>
+    <p id="srcMsg" class="srcmsg" hidden></p>
+  </div>
+</nav>
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+<div id="banner" class="banner" hidden role="alert">
+  <div class="wrap bin">
+    <div class="btext">
+      <strong id="bTitle">Check-in</strong>
+      <span id="bText"></span>
+      <span id="bNote" class="bnote" aria-live="polite"></span>
+    </div>
+    <span id="bCount" class="bcount num"></span>
+    <div class="bbtns">
+      <button id="bOk" type="button" class="pill light">I'm okay</button>
+      <button id="bHelp" type="button" class="pill solid">I need help</button>
+    </div>
+  </div>
+</div>
+
+<main>
+  <!-- Status: the one bold thing on the page -->
+  <section class="hero" id="riskCard" aria-live="polite">
+    <div class="wrap">
+      <h1 id="riskLevel" class="level">Normal</h1>
+      <p class="action"><strong id="riskAction">Keep monitoring</strong></p>
+      <ul id="riskWhy" class="why"></ul>
+      <div class="conf">
+        <div class="meter" aria-hidden="true"><i id="confFill"></i><b id="gateMark"></b></div>
+        <p><span id="riskConf" class="num">--</span> sure. Below the mark, Harmony asks you before it alerts anyone.</p>
+      </div>
+      <p class="famline"><span id="famState">Family alerts are off.</span> <button type="button" id="famSetup" class="link">Set up</button></p>
+    </div>
+  </section>
+
+  <section id="simBar" class="sim">
+    <div class="wrap">
+      <div class="simrow">
+        <span class="simlabel">Try a situation</span>
+        <div class="scn">
+          <button type="button" data-scn="rest" class="on">Calm</button>
+          <button type="button" data-scn="walk">Exercise</button>
+          <button type="button" data-scn="stress">Stress</button>
+          <button type="button" data-scn="borderline">Borderline</button>
+          <button type="button" data-scn="fall">Fall</button>
+          <button type="button" data-scn="getup">Get up</button>
+          <button type="button" data-scn="sos">SOS</button>
+        </div>
+      </div>
+      <details class="hw">
+        <summary>Sensors in the simulator</summary>
+        <div id="hwToggles" class="hwgrid">
+          <label><input type="checkbox" id="hw-ppg" checked> Heart rate sensor</label>
+          <label><input type="checkbox" id="hw-finger" checked> Finger on sensor</label>
+          <label><input type="checkbox" id="hw-gsr" checked> Skin response sensor</label>
+          <label><input type="checkbox" id="hw-fsr" checked> Pressure pad</label>
+          <label><input type="checkbox" id="hw-mpu" checked> Motion sensor</label>
+          <label><input type="checkbox" id="hw-oled" checked> Display</label>
+          <label><input type="checkbox" id="hw-gps" checked> GPS sees the sky</label>
+        </div>
+        <p class="fine">Untick a sensor that isn't soldered yet to see how the dashboard copes.</p>
+      </details>
+    </div>
+  </section>
+
+  <section class="trace">
+    <div class="wrap">
+      <h2>Last two minutes</h2>
+      <div class="fig" id="stripBox">
+        <svg id="strip" role="img" aria-label="Heart rate, skin response and movement over the last two minutes"></svg>
+        <div id="stripTip" class="tip" hidden></div>
+      </div>
+      <p class="fine">A dashed line is an estimate: the last good value, reused while the sensor is unsteady.</p>
+    </div>
+  </section>
+
+  <section class="readings">
+    <div class="wrap">
+      <h2>Readings</h2>
+      <div class="grid">
+        <article class="tile">
+          <h3>Heart rate</h3>
+          <p class="big"><span id="hrVal">--</span><small>bpm</small></p>
+          <p id="hrTag" class="tag"></p>
+          <p id="hrSub" class="sub"></p>
+        </article>
+        <article class="tile">
+          <h3>Stress Index</h3>
+          <p class="big"><span id="stVal">--</span><small id="stLevel"></small></p>
+          <p id="stTrend" class="tag"></p>
+          <div class="spark"><svg id="stSpark" role="img" aria-label="Stress Index, last 5 minutes"></svg></div>
+          <p id="stSub" class="sub"></p>
+          <button type="button" id="breatheBtn" class="link">Breathe for a minute</button>
+        </article>
+        <article class="tile">
+          <h3>Movement</h3>
+          <p class="big"><span id="accVal">--</span><small>g</small></p>
+          <p id="motionTag" class="tag"></p>
+          <p id="motionSub" class="sub"></p>
+        </article>
+        <article class="tile">
+          <h3>Skin response</h3>
+          <p class="big"><span id="gsrVal">--</span><small>raw</small></p>
+          <p id="gsrTag" class="tag"></p>
+          <p id="gsrSub" class="sub"></p>
+        </article>
+        <article class="tile">
+          <h3>Pressure pad</h3>
+          <p class="big"><span id="fsrVal">--</span><small>of 4095</small></p>
+          <div class="bar"><i id="fsrBar"></i><b class="thr" title="Press threshold 700"></b></div>
+          <p id="fsrTag" class="tag"></p>
+          <p id="fsrSub" class="sub"></p>
+        </article>
+        <article class="tile">
+          <h3>Location</h3>
+          <p id="gpsState" class="mid">--</p>
+          <p id="gpsCoords" class="sub num"></p>
+          <div class="track"><svg id="gpsTrack" role="img" aria-label="Recent GPS track"></svg></div>
+          <p class="sub"><a id="gpsLink" href="#" target="_blank" rel="noopener" hidden>Open in Google Maps</a></p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="talk">
+    <div class="wrap two">
+      <div class="chat buddypanel">
+        <div class="buddyhead">
+          <button type="button" id="buddyFace" class="buddyface" aria-label="Customise your companion"></button>
+          <div class="buddyid">
+            <h2 id="buddyName">Bao</h2>
+            <p id="buddyStatus" class="buddystatus">Here with you</p>
+          </div>
+          <select id="lang" aria-label="Language">
+            <option value="en">English</option>
+            <option value="hi">हिन्दी</option>
+            <option value="mr">मराठी</option>
+          </select>
+        </div>
+        <div id="chatLog" class="chatlog" aria-live="polite"></div>
+        <div class="quick">
+          <button type="button" data-q="ok" class="pill light">I'm okay</button>
+          <button type="button" data-q="breathe" class="pill light">Guide my breathing</button>
+          <button type="button" data-q="help" class="pill light">I need help</button>
+        </div>
+        <form id="chatForm" class="chatform">
+          <input id="chatInput" placeholder="Talk to Bao…" autocomplete="off" aria-label="Message">
+          <button type="button" id="micBtn" class="icon" title="Talk" aria-label="Talk out loud" aria-pressed="false">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0M12 17v4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          </button>
+          <button type="submit" id="sendBtn" class="pill solid">Send</button>
+        </form>
+        <div class="buddylinks">
+          <button type="button" id="custBtn" class="link">Customise</button>
+          <button type="button" id="voiceBtn" class="link" aria-pressed="true">Voice on</button>
+        </div>
+        <p id="buddyFine" class="fine">Bao is an AI friend, not a doctor. With a free Gemini key, Google may use chats to improve its models.</p>
+      </div>
+
+      <div class="device">
+        <h2>Device</h2>
+        <table class="dev"><tbody id="devList"></tbody></table>
+        <p id="lastSeen" class="fine"></p>
+        <details class="raw"><summary>Last line from the device</summary><pre id="rawJson"></pre></details>
+      </div>
+    </div>
+  </section>
+
+  <section class="history">
+    <div class="wrap">
+      <div class="head">
+        <h2>What happened</h2>
+        <select id="logFilter" aria-label="Filter">
+          <option value="all">Everything</option>
+          <option value="alerts">Alerts and decisions</option>
+          <option value="events">Sensor events</option>
+        </select>
+      </div>
+      <div class="logwrap"><table class="log"><thead><tr><th>Time</th><th>Level</th><th>Sure</th><th>Detail</th></tr></thead><tbody id="logBody"></tbody></table></div>
+      <div class="logbtns">
+        <button type="button" id="csvDl" class="link">Download readings</button>
+        <button type="button" id="csvCopy" class="link">Copy readings</button>
+        <button type="button" id="logCopy" class="link">Copy this list</button>
+        <span id="copyMsg" class="fine"></span>
+      </div>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <div class="wrap">
+      <details>
+        <summary>Settings</summary>
+        <div class="settings">
+          <label for="gate">Ask before alerting below <output id="gateOut">70%</output> sure</label>
+          <input type="range" id="gate" min="0.5" max="0.9" step="0.05" value="0.7">
+          <label for="ciTimeout">Seconds to answer a check-in</label>
+          <input type="number" id="ciTimeout" min="10" max="180" value="45">
+          <label class="inline"><input type="checkbox" id="gsrDir" checked> Skin response rises when sweating</label>
+          <button type="button" id="recal" class="link">Relearn my baseline</button>
+        </div>
+      </details>
+      <details id="alertsBox">
+        <summary>Family alerts</summary>
+        <div class="settings alerts">
+          <p class="wide">In an emergency (SOS, "I need help", or no answer after a fall or a very high reading), Harmony sends your family a Telegram message with a Google Maps link. They can tap <b>I've got it</b> so you know someone saw it. Set it up once:</p>
+          <ol class="wide steps">
+            <li>In Telegram, open <a href="https://t.me/BotFather" target="_blank" rel="noopener">@BotFather</a>, send <code>/newbot</code>, and paste the token it gives you here.</li>
+            <li>Each family member opens your new bot in Telegram and taps <b>Start</b>.</li>
+            <li>Press <b>Find family chats</b>, then <b>Send test</b>.</li>
+          </ol>
+          <label for="alToken">Bot token</label>
+          <input id="alToken" type="password" autocomplete="off" spellcheck="false" placeholder="123456789:ABC…">
+          <label for="alChats">Family chat IDs</label>
+          <div class="row"><input id="alChats" autocomplete="off" spellcheck="false" placeholder="e.g. 123456789, 987654321"><button type="button" id="alFind" class="pill light">Find family chats</button></div>
+          <div id="alFound" class="chips" hidden></div>
+          <label for="alWearer">Wearer's name in alerts</label>
+          <input id="alWearer" maxlength="30" autocomplete="off" placeholder="e.g. Aai">
+          <label for="alNtfy">ntfy topic (optional second channel)</label>
+          <input id="alNtfy" autocomplete="off" spellcheck="false" placeholder="a long, hard-to-guess name">
+          <label class="inline"><input type="checkbox" id="alSound" checked> Beep and vibrate during the countdown</label>
+          <div class="row"><button type="button" id="alTest" class="pill solid">Send test</button><span id="alMsg" class="fine" aria-live="polite"></span></div>
+          <p class="fine wide">The token is saved only on this computer and sent only to Telegram. Alerts work from the Harmony app or from index.html in Chrome or Edge; the online preview blocks them. Anyone who knows an ntfy topic name can read it, so make it long.</p>
+        </div>
+      </details>
+      <details>
+        <summary>How Harmony decides</summary>
+        <div class="how">
+          <p><b>Signal quality first.</b> Heart rate counts only with a finger on the sensor and no jumps over 25 bpm. Skin response and pressure are marked noisy when they jitter like a loose wire. A missing reading reuses the last good value for up to 15 seconds and is shown as an estimate.</p>
+          <p><b>Your baseline.</b> The first 20 calm, clean seconds set your normal heart rate and skin response. After that it adapts slowly, only while everything is normal.</p>
+          <p><b>Stress Index</b> is 0.4 × heart-rate rise + 0.4 × skin-response rise + 0.2 × grip, each scaled 0 to 1, with exertion discounted while you move. Low under 30, moderate under 55, high under 80, critical above.</p>
+          <p><b>Risk.</b> A Stress Index of 55 or more for 10 seconds is elevated; 80 or more for 5 seconds is high. A spike over 2.5 g followed by 5 seconds of stillness is a possible fall. A manual SOS is critical and never waits.</p>
+          <p><b>Asking first.</b> When Harmony is less sure than the setting above, it checks in with you instead of alerting. No reply escalates. "I'm okay" calms that kind of alert for 2 minutes unless readings get worse; a fall or SOS still gets through.</p>
+          <p><b>Two stages before anyone is told.</b> Like Apple and Google watches, a high-risk check-in waits 30 seconds for an answer, then a louder 15-second final countdown starts. Only then is your family sent a message with your location. A manual SOS or "I need help" skips the wait.</p>
+          <p><b>Companion check-ins.</b> When your Stress Index climbs past 40 while you're sitting still, Bao says which readings moved and offers a one-minute breather. At most 3 an hour, 10 minutes apart, and never while you move.</p>
+          <p>These are clear rules standing in for the paper's trained model, which can replace them later.</p>
+        </div>
+      </details>
+      <details>
+        <summary>Connect the real Harmony</summary>
+        <div class="how" id="connectHow">
+          <ol>
+            <li>Flash <code>14_BLE_Stream</code> and close the Arduino Serial Monitor.</li>
+            <li>Open <code>index.html</code> from the <code>Harmony_Dashboard</code> folder in Chrome or Edge.</li>
+            <li>Plug in the XIAO ESP32-C3, choose <b>USB</b> at the top, and pick its port.</li>
+          </ol>
+          <p>Sensors that aren't soldered show as missing or noisy. Wi‑Fi works the same way once the firmware sends these lines over a WebSocket.</p>
+        </div>
+      </details>
+      <p class="fine">Harmony is a student research prototype. It is not a medical device.</p>
+    </div>
+  </footer>
+</main>
+<dialog id="coachDlg" class="coachdlg" aria-labelledby="coachTitle">
+  <div class="coachin">
+    <div class="dlghead">
+      <h2 id="coachTitle">Breathe</h2>
+      <button type="button" id="coachClose" class="pill light">Close</button>
+    </div>
+    <div class="orbwrap" aria-hidden="true"><div id="orb" class="orb"></div></div>
+    <p id="coachCue" class="cue" aria-live="polite">Six slow breaths a minute</p>
+    <p id="coachSub" class="coachsub">Breathe in as the circle grows, and out as it shrinks.</p>
+    <div id="coachPick" class="chips center" role="group" aria-label="Length">
+      <button type="button" class="chip" data-secs="60" aria-pressed="true">1 min</button>
+      <button type="button" class="chip" data-secs="120" aria-pressed="false">2 min</button>
+      <button type="button" class="chip" data-secs="180" aria-pressed="false">3 min</button>
+    </div>
+    <div class="center"><button type="button" id="coachGo" class="pill solid">Start</button></div>
+    <p id="coachResult" class="coachresult" hidden></p>
+    <details class="past">
+      <summary>Past sessions</summary>
+      <ul id="coachPast" class="pastlist"></ul>
+      <p id="coachYield" class="fine"></p>
+      <button type="button" id="coachCopy" class="link">Copy sessions</button>
+    </details>
+    <p class="fine">Readings are compared over the 15 seconds before and the last 15 seconds of the session. A wellness exercise, not a treatment.</p>
+  </div>
+</dialog>
+<dialog id="buddyDlg" class="buddydlg" aria-labelledby="dlgTitle">
+  <form method="dialog" class="dlgin">
+    <div class="dlghead">
+      <h2 id="dlgTitle">Your companion</h2>
+      <button value="close" class="pill solid">Done</button>
+    </div>
+    <div id="dlgFace" class="dlgface" aria-hidden="true"></div>
+    <fieldset><legend>Animal</legend><div id="optAnimal" class="chips"></div></fieldset>
+    <fieldset><legend>Colour</legend><div id="optFur" class="chips"></div></fieldset>
+    <fieldset><legend>Accessory</legend><div id="optAcc" class="chips"></div></fieldset>
+    <div class="fields">
+      <label>Name<input id="optName" maxlength="20" autocomplete="off"></label>
+      <label>What should it call you?<input id="optUser" maxlength="30" autocomplete="off" placeholder="Your name"></label>
+    </div>
+    <fieldset><legend>Voice</legend>
+      <div class="row"><select id="optVoice" aria-label="Voice"></select><button type="button" id="optSample" class="pill light">Play sample</button></div>
+      <label class="check"><input type="checkbox" id="optVoiceOn"> Speak replies out loud</label>
+      <label class="check"><input type="checkbox" id="optHands"> Hands-free: listen again after each reply</label>
+    </fieldset>
+    <fieldset><legend>AI brain (Google Gemini)</legend>
+      <div class="row"><input id="optKey" type="password" placeholder="Paste your Gemini API key" autocomplete="off" spellcheck="false" aria-label="Gemini API key"><button type="button" id="optTest" class="pill light">Test</button></div>
+      <p id="keyMsg" class="fine" aria-live="polite"></p>
+      <p class="fine">Get a free key at <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>. It is saved only in this browser and sent only to Google.</p>
+    </fieldset>
+    <fieldset><legend>Natural voice (ElevenLabs, optional)</legend>
+      <div class="row"><input id="optEleven" type="password" placeholder="Paste your ElevenLabs API key" autocomplete="off" spellcheck="false" aria-label="ElevenLabs API key"><button type="button" id="optElevenTest" class="pill light">Test</button></div>
+      <div class="row" id="elevenVoiceRow" hidden><select id="optElevenVoice" aria-label="ElevenLabs voice"></select></div>
+      <p id="elevenMsg" class="fine" aria-live="polite"></p>
+      <p class="fine">With an ElevenLabs key, replies are spoken with an ElevenLabs voice, and it can also write down what you say. The chat itself still uses the Gemini key above. Saved only on this computer and sent only to ElevenLabs.</p>
+    </fieldset>
+    <button type="button" id="optForget" class="link">Forget our chat</button>
+  </form>
+</dialog>
+
+<script src="js/sources.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/safety.js"></script>
+<script src="js/alerts.js"></script>
+<script src="js/explain.js"></script>
+<script src="js/coach.js"></script>
+<script src="js/store.js"></script>
+<script src="js/brain.js"></script>
+<script src="js/avatar.js"></script>
+<script src="js/voice.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

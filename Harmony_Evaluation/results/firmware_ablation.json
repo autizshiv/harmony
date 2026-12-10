@@ -1,0 +1,51 @@
+{
+ "signal_stats": {
+  "freefall": 0.3,
+  "strict_still": 0.008571428571428572,
+  "mean_still": 0.3942857142857143,
+  "n": 350,
+  "gyro_dps_median_D04_sitting": 24.762127050573085
+ },
+ "ablation": {
+  "firmware v2 as written": {
+   "sensitivity": 0.02,
+   "specificity": 0.9838449111470113,
+   "false_alarms_per_hour": 4.453824969627388
+  },
+  "no free-fall step (FREEFALL_G=1.01, MIN_MS=0)": {
+   "sensitivity": 0.11142857142857143,
+   "specificity": 0.9725363489499192,
+   "false_alarms_per_hour": 7.57150244836656
+  },
+  "free fall < 0.7 g": {
+   "sensitivity": 0.06,
+   "specificity": 0.975767366720517,
+   "false_alarms_per_hour": 6.680737454441082
+  },
+  "STILL_ACC_DEV_G 0.30 -> 0.60": {
+   "sensitivity": 0.02,
+   "specificity": 0.9838449111470113,
+   "false_alarms_per_hour": 4.453824969627388
+  },
+  "STILL_GYRO_DPS 40 -> 120": {
+   "sensitivity": 0.10285714285714286,
+   "specificity": 0.9789983844911146,
+   "false_alarms_per_hour": 5.789972460515604
+  },
+  "STILL_MS 2000 -> 1000": {
+   "sensitivity": 0.025714285714285714,
+   "specificity": 0.9709208400646203,
+   "false_alarms_per_hour": 8.016884945329299
+  },
+  "all three stillness changes": {
+   "sensitivity": 0.16285714285714287,
+   "specificity": 0.9483037156704361,
+   "false_alarms_per_hour": 14.69762239977038
+  },
+  "no free fall + all stillness changes": {
+   "sensitivity": 0.38571428571428573,
+   "specificity": 0.8869143780290791,
+   "false_alarms_per_hour": 32.067539781317194
+  }
+ }
+}

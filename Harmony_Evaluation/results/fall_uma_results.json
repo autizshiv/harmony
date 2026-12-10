@@ -1,0 +1,346 @@
+{
+ "meta": {
+  "dataset": "UMA-Fall (wrist SensorTag, ~20 Hz)",
+  "n_trials": 746,
+  "n_fall_trials": 208,
+  "n_adl_trials": 538,
+  "n_subjects": 19,
+  "n_elderly_subjects": 0,
+  "adl_minutes": 132.833,
+  "fall_minutes": 51.287666666666674,
+  "cost_rule": "missed fall = 2 x false alarm",
+  "rf": {
+   "n_estimators": 30,
+   "max_depth": 8,
+   "min_samples_leaf": 3,
+   "class_weight": "balanced",
+   "random_state": 0,
+   "n_jobs": -1
+  },
+  "feature_importance": [
+   [
+    "late_gyro_mean",
+    0.32826189317559884
+   ],
+   [
+    "late_dev_mean",
+    0.11213017659518076
+   ],
+   [
+    "orient_change_deg",
+    0.07415805805425595
+   ],
+   [
+    "post_dev_mean",
+    0.06566789657608224
+   ],
+   [
+    "pre_std_g",
+    0.0644694377132629
+   ],
+   [
+    "post_std_g",
+    0.04200149505104703
+   ],
+   [
+    "peak_g",
+    0.04139067724821767
+   ],
+   [
+    "energy_1s",
+    0.040272811998703376
+   ],
+   [
+    "impact_gyro_max",
+    0.03705646406726848
+   ],
+   [
+    "jerk_max",
+    0.035993494747545214
+   ],
+   [
+    "post_gyro_mean",
+    0.030937310200652497
+   ],
+   [
+    "post_max_g",
+    0.02872512865113023
+   ],
+   [
+    "pre_mean_g",
+    0.028163552278534343
+   ],
+   [
+    "impact_width_s",
+    0.025964748387055005
+   ],
+   [
+    "post_min_g",
+    0.016572766552381536
+   ],
+   [
+    "pre_gyro_mean",
+    0.008528150679425365
+   ],
+   [
+    "n_peaks_2g",
+    0.006602304568024014
+   ],
+   [
+    "post_gyro_max",
+    0.0053409286787136955
+   ],
+   [
+    "pre_min_g",
+    0.004039596374699517
+   ],
+   [
+    "freefall_s",
+    0.0037231084022213475
+   ]
+  ]
+ },
+ "results": {
+  "A_impact_only_2.5g": {
+   "sensitivity": 0.9759615384615384,
+   "sens_ci": [
+    0.9449709677149583,
+    0.9896896466308549
+   ],
+   "specificity": 0.671003717472119,
+   "spec_ci": [
+    0.6302107808701456,
+    0.709371857303077
+   ],
+   "precision": 0.5342105263157895,
+   "f1": 0.6904761904761906,
+   "false_alarms_per_hour": 145.89748029480626,
+   "total_false_alarms": 323,
+   "tp": 203,
+   "fn": 5,
+   "fp_trials": 177,
+   "tn": 361,
+   "median_delay_s": -0.05999999999999961,
+   "cost": 187.0
+  },
+  "B_firmware_v2": {
+   "sensitivity": 0.057692307692307696,
+   "sens_ci": [
+    0.033306659423514705,
+    0.09811984037633575
+   ],
+   "specificity": 1.0,
+   "spec_ci": [
+    0.9929101050934444,
+    1.0
+   ],
+   "precision": 1.0,
+   "f1": 0.1090909090909091,
+   "false_alarms_per_hour": 0.0,
+   "total_false_alarms": 0,
+   "tp": 12,
+   "fn": 196,
+   "fp_trials": 0,
+   "tn": 538,
+   "median_delay_s": 3.04,
+   "cost": 392.0,
+   "miss_reasons": {
+    "no_freefall_or_impact": 106,
+    "impact_but_moving": 72,
+    "freefall_no_impact": 18
+   }
+  },
+  "C_impact_still_default": {
+   "sensitivity": 0.7740384615384616,
+   "sens_ci": [
+    0.7125319090071894,
+    0.8256060204646424
+   ],
+   "specificity": 0.9312267657992565,
+   "spec_ci": [
+    0.9066424785566849,
+    0.9496963481410068
+   ],
+   "precision": 0.8131313131313131,
+   "f1": 0.7931034482758621,
+   "false_alarms_per_hour": 17.164409446447795,
+   "total_false_alarms": 38,
+   "tp": 161,
+   "fn": 47,
+   "fp_trials": 37,
+   "tn": 501,
+   "median_delay_s": 1.96,
+   "cost": 131.0
+  },
+  "C_impact_still_LOSO_tuned": {
+   "sensitivity": 0.875,
+   "sens_ci": [
+    0.8231476164164454,
+    0.9132516554923772
+   ],
+   "specificity": 0.8940520446096655,
+   "spec_ci": [
+    0.8651933137871983,
+    0.9173232002641407
+   ],
+   "precision": 0.7615062761506276,
+   "f1": 0.8143176733780761,
+   "false_alarms_per_hour": 26.19830915510453,
+   "total_false_alarms": 58,
+   "tp": 182,
+   "fn": 26,
+   "fp_trials": 57,
+   "tn": 481,
+   "median_delay_s": 1.96,
+   "cost": 109.0,
+   "most_chosen_params": {
+    "ff_g": 1.01,
+    "impact_g": 3.0,
+    "still_dev_g": 0.25,
+    "still_gyro_dps": 100,
+    "still_s": 1.5
+   },
+   "chosen_in_folds": 18
+  },
+  "D_random_forest_LOSO": {
+   "sensitivity": 0.9471153846153846,
+   "sens_ci": [
+    0.907797488843452,
+    0.9702170276632208
+   ],
+   "specificity": 0.966542750929368,
+   "spec_ci": [
+    0.9477361997172538,
+    0.9787338239944732
+   ],
+   "precision": 0.9162790697674419,
+   "f1": 0.9314420803782506,
+   "false_alarms_per_hour": 8.13050973779106,
+   "total_false_alarms": 18,
+   "tp": 197,
+   "fn": 11,
+   "fp_trials": 18,
+   "tn": 520,
+   "median_delay_s": 3.0,
+   "cost": 40.0,
+   "median_threshold": 0.5,
+   "falls_without_trigger": 0
+  },
+  "D_random_forest_LOSO_thr0.5": {
+   "sensitivity": 0.9423076923076923,
+   "sens_ci": [
+    0.9018801596236643,
+    0.9666933405764853
+   ],
+   "specificity": 0.9721189591078067,
+   "spec_ci": [
+    0.9545110210627024,
+    0.9830323495459774
+   ],
+   "precision": 0.9289099526066351,
+   "f1": 0.9355608591885443,
+   "false_alarms_per_hour": 6.775424781492551,
+   "total_false_alarms": 15,
+   "tp": 196,
+   "fn": 12,
+   "fp_trials": 15,
+   "tn": 523,
+   "median_delay_s": 3.0,
+   "cost": 39.0
+  }
+ },
+ "groups": {
+  "A": {
+   "spec_young": 0.671003717472119,
+   "spec_elderly": NaN,
+   "fp_rate_by_adl": {
+    "Aplausing": 1.0,
+    "Bending": 0.03389830508474576,
+    "GoDownstairs": 0.4,
+    "GoUpstairs": 0.05,
+    "HandsUp": 0.27906976744186046,
+    "Hopping": 1.0,
+    "Jogging": 0.9642857142857143,
+    "LyingDown_OnABed": 0.2982456140350877,
+    "MakingACall": 0.021739130434782608,
+    "OpeningDoor": 0.06976744186046512,
+    "Sitting_GettingUpOnAChair": 0.078125,
+    "Walking": 0.09523809523809523
+   },
+   "sens_by_fall": {
+    "backwardFall": 0.9726027397260274,
+    "forwardFall": 0.9859154929577465,
+    "lateralFall": 0.96875
+   }
+  },
+  "B": {
+   "spec_young": 1.0,
+   "spec_elderly": NaN,
+   "fp_rate_by_adl": {
+    "Aplausing": 0.0,
+    "Bending": 0.0,
+    "GoDownstairs": 0.0,
+    "GoUpstairs": 0.0,
+    "HandsUp": 0.0,
+    "Hopping": 0.0,
+    "Jogging": 0.0,
+    "LyingDown_OnABed": 0.0,
+    "MakingACall": 0.0,
+    "OpeningDoor": 0.0,
+    "Sitting_GettingUpOnAChair": 0.0,
+    "Walking": 0.0
+   },
+   "sens_by_fall": {
+    "backwardFall": 0.0821917808219178,
+    "forwardFall": 0.04225352112676056,
+    "lateralFall": 0.046875
+   }
+  },
+  "C": {
+   "spec_young": 0.8940520446096655,
+   "spec_elderly": NaN,
+   "fp_rate_by_adl": {
+    "Aplausing": 0.5952380952380952,
+    "Bending": 0.01694915254237288,
+    "GoDownstairs": 0.1,
+    "GoUpstairs": 0.0,
+    "HandsUp": 0.18604651162790697,
+    "Hopping": 0.22641509433962265,
+    "Jogging": 0.0,
+    "LyingDown_OnABed": 0.12280701754385964,
+    "MakingACall": 0.0,
+    "OpeningDoor": 0.0,
+    "Sitting_GettingUpOnAChair": 0.015625,
+    "Walking": 0.015873015873015872
+   },
+   "sens_by_fall": {
+    "backwardFall": 0.8356164383561644,
+    "forwardFall": 0.9295774647887324,
+    "lateralFall": 0.859375
+   }
+  },
+  "D": {
+   "spec_young": 0.966542750929368,
+   "spec_elderly": NaN,
+   "fp_rate_by_adl": {
+    "Aplausing": 0.11904761904761904,
+    "Bending": 0.0,
+    "GoDownstairs": 0.0,
+    "GoUpstairs": 0.0,
+    "HandsUp": 0.13953488372093023,
+    "Hopping": 0.018867924528301886,
+    "Jogging": 0.0,
+    "LyingDown_OnABed": 0.08771929824561403,
+    "MakingACall": 0.0,
+    "OpeningDoor": 0.023255813953488372,
+    "Sitting_GettingUpOnAChair": 0.0,
+    "Walking": 0.0
+   },
+   "sens_by_fall": {
+    "backwardFall": 0.9315068493150684,
+    "forwardFall": 0.9577464788732394,
+    "lateralFall": 0.953125
+   }
+  }
+ }
+}

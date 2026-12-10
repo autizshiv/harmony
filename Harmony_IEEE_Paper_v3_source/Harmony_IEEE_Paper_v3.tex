@@ -1,0 +1,629 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{algorithm}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage[hidelinks]{hyperref}
+\usepackage{url}
+
+% one place for table text size and spacing
+\newcommand{\tabsetup}{\footnotesize\setlength{\tabcolsep}{4pt}\renewcommand{\arraystretch}{1.12}}
+\renewcommand{\algorithmiccomment}[1]{\hfill{\footnotesize\itshape // #1}}
+
+% line break between author rows
+\makeatletter
+\newcommand{\linebreakand}{%
+  \end{@IEEEauthorhalign}
+  \hfill\mbox{}\par
+  \mbox{}\hfill\begin{@IEEEauthorhalign}
+}
+\makeatother
+
+\begin{document}
+
+\title{Harmony: A Confidence-Gated, Shared-Context Wearable for Personalized Safety Monitoring and Multilingual Voice-Based Wellness Support}
+
+\author{\IEEEauthorblockN{Khyati R. Agarwal, Shiv N. Agrawal, Prashant K. Andhale, Praveen Pol, and Vikas Nandeshwar}
+\IEEEauthorblockA{\textit{Department of Instrumentation and Control Engineering, Vishwakarma Institute of Technology, Pune, India}\\
+\{khyati.1251140229, agrawal.1251140108, prashant.1251140253\}@vit.edu}
+}
+
+\maketitle
+
+\begin{abstract}
+Personal-safety wearables usually map fixed sensor thresholds to alerts, which produces false alarms, and they build safety and wellness support as separate products. We present Harmony, an ESP32-C3 wrist wearable that fuses photoplethysmography (PPG), galvanic skin response (GSR), inertial (IMU) and force-sensitive-resistor (FSR) signals in one personalized shared context that feeds both a safety pathway and a non-clinical wellness pathway. Calibrated model confidence drives a three-way gate: confident events alert directly, uncertain ones open an ``Are you OK?'' check-in, and silence escalates. Check-ins run through a multilingual (English, Hindi, Marathi, Hinglish) companion that applies deterministic safety rules before a large language model and routes self-harm language to India's Tele-MANAS helpline. In leave-one-subject-out tests on public wrist datasets, a textbook free-fall/impact/stillness rule detected only 3.4\% of 558 falls from 44 people, while an impact trigger followed by a 30-tree random forest reached 92.8\% sensitivity and 94.1\% specificity (F1 0.906), and 85.1\%/98.0\% on an unseen dataset. On WESAD, a 5-min personal baseline raised stress balanced accuracy from 0.841 to 0.972. The Platt-calibrated gate raised the share of falls that reached an alert from 89.5\% to 99.3\% while lowering direct false alerts from 7.2 to 5.6 per hour of fall-like activity, and the data placed the alert threshold between 0.65 and 0.75. Both models compile to dependency-free C. Harmony is a research prototype, not a medical device.
+\end{abstract}
+
+\begin{IEEEkeywords}
+wearable sensing, fall detection, stress detection, confidence calibration, selective classification, human-in-the-loop, LLM safety, multilingual voice assistant, TinyML
+\end{IEEEkeywords}
+
+%=====================================================================
+\section{Introduction}
+%=====================================================================
+
+Personal-safety wearables aim to detect distress early from physiological and motion signals. The core difficulty is ambiguity: an elevated heart rate accompanies fear, but also stairs, exercise and caffeine; a sharp acceleration may be a fall, a dropped arm or a dance step. Designs that map fixed thresholds to alert levels face a poor trade-off. A high threshold misses real events, while a low one subjects the wearer and their family to false emergencies, alert fatigue and, eventually, abandonment of the device.
+
+Two observations motivate this work. First, a system usually knows when it is uncertain but discards that information. A calibrated classifier's confidence is a natural signal for deciding whether to act, to ask, or to wait, and asking the wearer one short question is far cheaper than notifying family. Second, stress monitoring \cite{schmidt2018wesad,healey2005} and emergency response are pursued as separate products, so a baseline learned for wellness is not reused for safety, and the device that asks ``Are you OK?'' cannot also talk the wearer through a stressful moment.
+
+We present Harmony (Fig.~\ref{fig:arch}), a wrist wearable whose safety and wellness pathways share one personalized context, and report the first measured evidence for its main design choices. Our contributions are:
+
+\begin{itemize}
+\item \textbf{Calibrated three-way gating.} A cost model (Section~\ref{sec:formulation}) explains why the device should ask rather than alert at intermediate confidence. We fit and test the gate on public data with LOSO evaluation and show that the alert threshold the data selects is stable across cost assumptions.
+\item \textbf{An honest wrist benchmark.} On 1{,}715 recordings from 44 people in two public datasets we show why a textbook free-fall/impact/stillness rule fails at the wrist, and that an impact-triggered random forest generalizes across people and datasets. On WESAD we quantify the gain from a short personal baseline.
+\item \textbf{A safety-first multilingual companion.} An LLM companion with an animal avatar answers check-ins and offers support in English, Hindi, Marathi and code-mixed Hinglish. Fixed rules always run before the model, and a held-out test shows why a second, model-side crisis flag is needed.
+\item \textbf{A complete open prototype.} Firmware with an on-device ``Are you OK?'' gate, tree ensembles exported to C, a live dashboard and desktop app, two-stage family alerts over Telegram, and a paced-breathing coach.
+\end{itemize}
+
+Section~\ref{sec:related} reviews related work, Sections~\ref{sec:formulation}--\ref{sec:companion} describe the formulation, system, escalation logic and companion, Sections~\ref{sec:setup}--\ref{sec:results} the evaluation, and Sections~\ref{sec:ethics}--\ref{sec:conclusion} ethics, limitations and conclusions.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{figs/fig1_architecture.pdf}
+\caption{Harmony architecture. Sensor streams are quality-checked on the device, then personalized in one shared context that feeds the calibrated risk models and the Stress Index. The confidence-gated Decision Manager acts, asks or logs. The wearer's answer to a check-in updates the shared context; ``help'' or no answer escalates. Manual SOS bypasses the gate.}
+\label{fig:arch}
+\end{figure*}
+
+%=====================================================================
+\section{Related Work}\label{sec:related}
+%=====================================================================
+
+\subsection{Wearable stress and affect sensing}
+WESAD \cite{schmidt2018wesad} provides multimodal chest and wrist recordings for stress and affect recognition, and Healey and Picard \cite{healey2005} detected driver stress from physiological sensors. Sano and Picard \cite{sano2013} combined wearable and phone data, and Gjoreski \textit{et al.} showed that activity context is needed for wrist stress detection outside the laboratory \cite{gjoreski2016,gjoreski2017}. PPG \cite{allen2007} and electrodermal activity \cite{boucsein2012} are established arousal indicators but are confounded by motion. Wrist-only, subject-independent WESAD baselines are about 88\% with a random forest, and 91.5--94.5\% with improved preprocessing \cite{ninh2022}. These works target recognition; none couples it to an emergency pathway.
+
+\subsection{Wrist-worn fall detection}
+Few public fall datasets include a wrist sensor, nearly all falls are simulated by young volunteers, and systems validated on one dataset often fail on another \cite{casilari2017review}. Fula and Moreno \cite{fula2024} combined three wrist datasets and reported good recall and specificity but an F1 near 0.70, with weak cross-dataset transfer. Aderinola \textit{et al.} \cite{aderinola2025} chose detection thresholds with an explicit cost in which a missed fall counts twice as much as a false alarm. We use two of the public wrist datasets, WEDA-Fall \cite{marques2023} and UMA-Fall \cite{casilari2017uma}, and adopt cost-based tuning.
+
+\subsection{Reject option, calibration and cost}
+Chow's reject rule \cite{chow1970} and selective classification \cite{geifman2017} let a classifier abstain when uncertain; the maximum class probability is a standard confidence score \cite{hendrycks2017}. A threshold on confidence is only meaningful if the confidence is calibrated \cite{niculescu2005,guo2017}, for example by Platt scaling \cite{platt1999}, and calibration is summarized by the expected calibration error (ECE) \cite{naeini2015} and Brier score \cite{brier1950}. Cost-sensitive learning \cite{elkan2001} explains why the threshold depends on error costs. We replace ``abstain'' with a human-in-the-loop check-in whose cost is low but not zero.
+
+\subsection{LLM wellness companions and crisis safety}
+Wearable-triggered LLM chatbots for stress have been probed in a 22-day duoethnography \cite{neupane2025}, which found that most triggers did not call for an intervention and that generic advice frustrated users. An audit of five LLMs on 2{,}046 crisis prompts found self-harm the weakest category and recommended localized helplines and safety layers outside the model \cite{arnaiz2025}; WHO guidance on large multimodal models raises the same concerns \cite{who2024}. The just-in-time adaptive intervention (JITAI) framework \cite{nahum2018} formalizes when a sensing system should intervene, with ``do nothing'' as a valid option.
+
+\subsection{Positioning}
+Table~\ref{tab:position} summarizes the gap. To our knowledge, no reviewed system combines calibrated, gated escalation with a shared safety and wellness context and a multilingual companion behind a rule-based safety layer.
+
+\begin{table}[!t]
+\centering
+\caption{Positioning Against Typical Prior Work}
+\label{tab:position}
+{\tabsetup
+\begin{tabular}{@{}lccc@{}}
+\toprule
+\multirow{2}{*}{Capability} & Safety & Stress & \multirow{2}{*}{Harmony} \\
+ & wearables & studies & \\
+\midrule
+Multimodal fusion & some & yes & yes \\
+Personal baseline & rare & some & yes \\
+Calibrated confidence gate & no & no & yes \\
+Shared safety and wellness state & no & no & yes \\
+Subject-wise, cross-dataset tests & rare & some & yes \\
+LLM companion behind fixed rules & no & no & yes \\
+Hindi / Marathi support & no & no & yes \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+%=====================================================================
+\section{Problem Formulation and Cost-Based Gating}\label{sec:formulation}
+%=====================================================================
+
+\subsection{Setting}
+Let $\mathbf{x}_t$ be the feature vector of window $t$, built from baseline deviations of the four sensors and signal-quality flags. A model estimates a risk state $\hat{y}_t \in \{\textsc{Normal}, \textsc{Elevated}, \textsc{High}, \textsc{Critical}\}$ and a calibrated probability $p_t$. For each window the device chooses no action, a direct response or a check-in, minimizing the expected cost
+\begin{equation}
+R = \mathbb{E}\left[C_{FP}\,\mathbf{1}_{FP} + C_{FN}\,\mathbf{1}_{FN} + C_{Q}\,\mathbf{1}_{Q}\right],
+\label{eq:risk}
+\end{equation}
+where $C_{FP}$, $C_{FN}$ and $C_Q$ are the costs of a false alarm, a missed event and a check-in. A check-in costs far less than a false emergency ($C_Q \ll C_{FP}$) but is not free. This is Chow's reject-option setting \cite{chow1970} with a cheap human query as the reject action.
+
+\subsection{When should the device ask?}
+Suppose the model predicts $\hat{y}_t \geq \textsc{Elevated}$ with calibrated confidence $c$. Acting directly is wrong with probability $1-c$, giving expected cost $(1-c)C_{FP}$. A check-in costs $C_Q$ plus a delay cost $C_D$ incurred when the event is real (probability $c$), giving $C_Q + c\,C_D$. Asking is preferable exactly when
+\begin{equation}
+c < \tau_k^{*} = \frac{C_{FP} - C_Q}{C_{FP} + C_{D,k}}.
+\label{eq:tau}
+\end{equation}
+Because the delay cost $C_{D,k}$ grows with severity $k$, the threshold falls as severity rises (Fig.~\ref{fig:cost}): severe predictions escalate directly at lower confidence. The costs are design parameters, so in Section~\ref{sec:results} we pick thresholds on held-out people under stated costs and test how much the choice depends on them.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{figs/fig2_cost.pdf}
+\caption{Expected cost of a direct alert (dashed) versus a check-in for two severity levels, from \eqref{eq:tau} with illustrative costs. The crossover $\tau^*$ moves to lower confidence as the delay cost grows.}
+\label{fig:cost}
+\end{figure}
+
+%=====================================================================
+\section{System Design}\label{sec:system}
+%=====================================================================
+
+\subsection{Hardware}
+Harmony uses a Seeed XIAO ESP32-C3 \cite{espressif2024} with a MAX30102 PPG sensor, a GSR sensor, an MPU6050 IMU, an FSR in a voltage divider, a NEO-6M GPS receiver, a 0.96-in OLED display, a vibration motor driven through a 2N2222 transistor and a 3.7\,V LiPo cell (Fig.~\ref{fig:hw}). The MAX30102, MPU6050 and OLED share the I$^2$C bus (D4/D5); the FSR and GSR use the ADC (D0, D1); GPS uses a 9600-baud UART (D6/D7); the motor is on D10. Pin D2 (ADC1) is reserved for a battery divider. The MPU6050 module is a clone (WHO\_AM\_I $=$ 0x70), so it is read through raw registers rather than a library. GPS is used only after a confirmed event, which saves power and limits location exposure.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{figs/fig3_hardware.pdf}
+\caption{Hardware block diagram with bus and pin assignments on the XIAO ESP32-C3. Local alerts (OLED, motor) work without any connection.}
+\label{fig:hw}
+\end{figure}
+
+\subsection{Firmware}
+The firmware is a set of Arduino-ESP32 sketches (Table~\ref{tab:firmware}). The main sketch emits one JSON line per second with heart rate, finger detection, GSR, FSR, acceleration, impact and SOS flags, GPS fix and per-sensor status. Version~2 added a message counter and monotonic \texttt{impact\_count} and \texttt{sos\_count} fields, so a lost line cannot hide an SOS; it reads every PPG sample and rejects beats outside 40--200\,bpm or sudden jumps; it samples the IMU at 50\,Hz with a $\pm$16\,g range; it debounces FSR presses with hysteresis (press above 2500, release below 2000 ADC counts); it re-checks sensors every 10\,s; and a watchdog restarts the board after an 8\,s freeze.
+
+\begin{table}[!t]
+\centering
+\caption{Firmware Sketches Used in This Work}
+\label{tab:firmware}
+{\tabsetup
+\begin{tabular}{@{}p{0.27\columnwidth}p{0.65\columnwidth}@{}}
+\toprule
+Sketch & Role \\
+\midrule
+01--08, 10 & board, I$^2$C, per-sensor and motor tests; I$^2$C diagnosis \\
+09 All sensors & 1\,Hz JSON stream for the dashboard and app \\
+11 Data logger & 25 labelled CSV rows/s (rest, walk, stairs, stress, fall, SOS, grip) for dataset collection \\
+12 Fall rule & free fall $<$0.5\,g $\geq$60\,ms $\rightarrow$ impact $>$2.5\,g within 1\,s $\rightarrow$ still for 2\,s \\
+13 ``Are you OK?'' & on-device risk score, personal baseline and three-way gate (Section~\ref{sec:gating}) \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\subsection{Personal baseline}
+For each feature $f$ the device keeps an exponential baseline and variance, updated only when the window quality $q_t$ is sufficient and the wearer is calm, so artifacts and real events are not absorbed:
+\begin{align}
+\mu_t &= \alpha f_t + (1-\alpha)\,\mu_{t-1}, \label{eq:ema}\\
+d_t &= \frac{f_t - \mu_{t-1}}{\sigma_{t-1} + \epsilon}, \label{eq:dev}
+\end{align}
+where $\alpha$ is the adaptation rate, $\sigma_t^2$ the exponentially weighted variance of the residual and $\epsilon$ a small constant. Sketch~13 uses $\alpha = 0.02$ and trusts the baseline after 60 calm seconds; the dashboard needs 20 clean seconds. In the WESAD evaluation the first 5\,min of rest serve as the calibration period.
+
+\subsection{Features}
+\textit{Fall model:} 20 features from 2\,s before to 3\,s after an impact candidate ($\lvert\mathbf{a}\rvert > 2$\,g): peak acceleration, impact width and energy, jerk, number of peaks above 2\,g, free-fall time, wrist-orientation change, and mean and spread of acceleration deviation and rotation rate before, just after, and 1.5--3\,s after the impact.
+\textit{Stress model:} 15 features per 60\,s window (15\,s step): mean heart rate, mean beat interval, SDNN, RMSSD, pNN50, interval variation and share of clean beats from PPG; skin-conductance level, spread, slope, range, peaks per minute and mean peak size from GSR; and mean and spread of acceleration.
+\textit{FSR pattern:} per pressure episode, inter-press rhythm, repetition count, peak force rate and duration above 20\% of full scale. These capture tense gripping, are distinct from the deliberate SOS (three quick presses) and are never a standalone trigger; they are not yet part of the evaluated models.
+
+\subsection{On-device models}
+Both random forests (30 trees, depth 8) are exported with emlearn \cite{emlearn} to plain C with no dynamic memory (Table~\ref{tab:emlearn}). The model output is the share of trees voting ``event'', which a two-parameter Platt map turns into a calibrated probability:
+\begin{equation}
+p = \sigma\!\left(A \ln\tfrac{v}{1-v} + B\right),\quad v \in [10^{-4}, 1-10^{-4}],
+\label{eq:platt}
+\end{equation}
+with $(A,B) = (1.416, -0.636)$ for falls and $(1.993, 0.092)$ for stress, fitted on all data.
+
+\begin{table}[!t]
+\centering
+\caption{On-Device Models (emlearn 0.23, Plain C)}
+\label{tab:emlearn}
+{\tabsetup
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Item & Fall model & Stress model \\
+\midrule
+Training data & WEDA + UMA (44) & WESAD (13) \\
+Trees / depth / nodes & 30 / 8 / 3{,}300 & 30 / 8 / 1{,}224 \\
+Input features & 20 & 15 \\
+Compiled size$^{\dagger}$ & 26.6\,KB & 9.7\,KB \\
+C vs.\ Python output & identical & identical \\
+\bottomrule
+\end{tabular}\\[2pt]
+\raggedright\scriptsize $^{\dagger}$gcc \texttt{-Os} on an x86-64 host; flash, RAM and latency on the ESP32-C3 are still to be measured.}
+\end{table}
+
+%=====================================================================
+\section{Confidence-Gated Escalation}\label{sec:gating}
+%=====================================================================
+
+\subsection{Escalation ladder and routing}
+Each window yields $\hat{y}_t$ and a calibrated $p_t$. The Decision Manager applies two thresholds, $\tau_{lo}$ and $\tau_{hi}$ (Table~\ref{tab:ladder}, Algorithm~\ref{alg:route}). Sketch~13 implements the ladder on the device: a risk score $s = 0.4\,h + 0.3\,g + 0.6\,i$ from the heart-rate rise $h$ and GSR rise $g$ above the personal baseline (with $h$ damped by 0.7 while moving) and a recent impact $i$; $s \geq 0.8$ alerts at once, $0.5 \leq s < 0.8$ vibrates and asks ``Are you OK?'', one FSR press answers ``OK'', no press within 15\,s alerts, and three quick presses are an SOS. Section~\ref{sec:results} replaces these hand-set values with thresholds fitted on calibrated forest outputs.
+
+\begin{table}[!t]
+\centering
+\caption{Confidence-Gated Escalation Ladder}
+\label{tab:ladder}
+{\tabsetup
+\begin{tabular}{@{}c>{\raggedright\arraybackslash}p{0.40\columnwidth}>{\raggedright\arraybackslash}p{0.40\columnwidth}@{}}
+\toprule
+Level & Condition & Action \\
+\midrule
+0 & \textsc{Normal}, or $p < \tau_{lo}$ & log only \\
+1 & \textsc{Elevated}, $p \geq \tau_{hi}$ & haptic + explained wellness nudge \\
+1/2 & any risk, $\tau_{lo} \leq p < \tau_{hi}$ & ``Are you OK?'' check-in \\
+2 & \textsc{High}, $p \geq \tau_{hi}$ & alert check-in, then final countdown \\
+3 & \textsc{Critical}, manual SOS, or ``help'' & emergency: family alert + GPS \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{algorithm}[!t]
+\caption{Confidence-Gated Routing for One Window}
+\label{alg:route}
+\begin{algorithmic}[1]
+\STATE compute $d_t$; $(\hat{y}, v) \gets \mathrm{model}(d_t, q_t)$; $p \gets \mathrm{Platt}(v)$
+\IF{manual SOS \textbf{or} spoken ``help''}
+  \RETURN \textsc{Emergency} \COMMENT{never gated}
+\ENDIF
+\IF{only FSR features deviate}
+  \STATE cap $\hat{y}$ at \textsc{Elevated}
+\ENDIF
+\IF{$\hat{y} = \textsc{Normal}$ \textbf{or} $p < \tau_{lo}$}
+  \RETURN \textsc{Log}
+\ELSIF{$p \geq \tau_{hi}$}
+  \RETURN $\textsc{Direct}(\hat{y})$
+\ELSE
+  \STATE $r \gets \textsc{CheckIn}(T)$ \COMMENT{rate-limited}
+  \IF{$r = \textsc{OK}$}
+    \STATE log; re-measure; snooze; \textbf{return} \textsc{Level 0}
+  \ELSE
+    \RETURN $\textsc{Escalate}(\hat{y})$ \COMMENT{``help'' or timeout}
+  \ENDIF
+\ENDIF
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Two-stage escalation}
+On the dashboard a high-risk check-in (possible fall, very high readings) waits 30\,s for an answer, then shows a red 15\,s final countdown with sound and vibration; only then are contacts alerted. A gentle check-in waits 45\,s, and ``I'm okay'' snoozes the same kind of alert for 120\,s without hiding a different one (an ``OK'' to a stress prompt does not dismiss a later fall). Manual SOS and ``I need help'' skip both stages.
+
+\subsection{Safety invariants}
+\begin{itemize}
+\item Manual SOS always takes the direct path; gating never delays it.
+\item FSR evidence alone, or a single press, never triggers \textsc{Critical}.
+\item Silence is never read as ``fine'': an unanswered check-in escalates.
+\item Check-ins are rate-limited; \textsc{Critical} predictions are not.
+\item The LLM never raises or cancels an alert; only the fixed rules and buttons do, and the LLM is paused while an alert is open.
+\item Without the companion or network, the device asks with a haptic pulse that the wearer answers with one FSR press.
+\end{itemize}
+
+\subsection{Stress Index and explained nudges}
+The wellness pathway reuses the same deviations through a Stress Index
+\begin{equation}
+SI_t = 100 \cdot \frac{\sum_{i} w_i\, \bar{d}_{i,t}}{\sum_{i} w_i}, \quad i \in \{\text{HR}, \text{GSR}, \text{FSR}\},
+\label{eq:si}
+\end{equation}
+over the modalities that are currently valid, with $\bar{d}$ the deviation clipped to $[0,1]$, weights $(0.4, 0.4, 0.2)$ and exponential smoothing. $SI_t$ maps to \textsc{Low} ($<$30), \textsc{Moderate} ($<$55), \textsc{High} ($<$80) and \textsc{Critical}. When $SI_t$ exceeds 40 while the wearer is still, the companion says which readings moved (``heart rate 96\,bpm, 18 above your usual, and skin response up 30\%'') and offers a breathing break, at most three times an hour and 10\,min apart. Checking stillness first follows the JITAI notion of receptivity \cite{nahum2018}. $SI_t$ is an arousal indicator for wellness support only, not a clinical measure.
+
+%=====================================================================
+\section{Companion, Dashboard and Caregiver Loop}\label{sec:companion}
+%=====================================================================
+
+\subsection{Live dashboard and desktop app}
+A static web dashboard shows heart rate, GSR, motion and falls, pressure, the Stress Index with trend, risk level with confidence, GPS, sensor status and a time-stamped decision log with CSV export. It reads the 1\,Hz JSON line over USB through the Web Serial API, or from a built-in simulator that produces the same line and offers scripted scenarios (calm, exercise, stress, borderline, fall, SOS). A desktop app (Electron, macOS and Windows) wraps the same page, finds the board by its Espressif USB vendor ID, reconnects after an unplug, and falls back to the simulator after 6\,s without a board. The interface follows a minimal layout with one large status word and is shown in Fig.~\ref{fig:ui}.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=0.82\columnwidth]{figs/fig_ui.png}
+\caption{Companion panel of the dashboard, with the default panda avatar replying in Hinglish. Quick replies (``I'm okay'', ``Guide my breathing'', ``I need help'') are always available, and a footnote states that the companion is an AI friend, not a doctor.}
+\label{fig:ui}
+\end{figure}
+
+\subsection{Companion design}
+The companion is a customizable animal face (panda, cat, bunny or bear, drawn as original SVG) with a user-chosen name and expressions (happy, calm, concerned, listening, sleepy) that follow the conversation and turn ``concerned'' when risk rises. Its tone adapts to the wearer's state: playful when they are well, calm and brief when they are stressed or something may be wrong. Ordinary messages go to Google Gemini \cite{gemini2023} (\texttt{gemini-flash-lite-latest}, with \texttt{gemini-flash-latest} as fallback) with a persona prompt, a summary of the live readings and the last 20 turns. The prompt forbids diagnosis and medicine doses, asks the model to suggest a doctor for serious symptoms and to mirror the wearer's language, including Hinglish. Sensor-raised prompts (gentle, alert, fall, emergency) keep fixed, tested wording in all three languages and are never rewritten by the model. Without a key or network, the companion falls back to scripted replies.
+
+\subsection{Safety layer before the model}
+Every message first passes fixed rules that work offline (Fig.~\ref{fig:comp}), in order: (1)~a clear help request (``I need help'', ``emergency'', ``bachao'', ``madat kara'') starts the help flow; (2)~self-harm or hopelessness phrases produce a caring reply, the Tele-MANAS helpline (14416, free, 24$\times$7) \cite{telemanas} and an ``Alert my contacts'' button, but contacts are not alerted automatically; (3)~during an open check-in, answers such as ``I'm fine'' resolve it as before; (4)~while an alert is open the model is paused. As a second net, the model adds a hidden \texttt{[[crisis]]} tag when a message hints at self-harm in words the rules do not know, and the app then shows the helpline card.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{figs/fig4_companion.pdf}
+\caption{Message path through the companion. Deterministic rules run first and work offline; only unmatched messages reach the LLM, whose replies can still raise the helpline card through a \texttt{[[crisis]]} tag.}
+\label{fig:comp}
+\end{figure}
+
+\subsection{Voice}
+Replies are spoken with Gemini text-to-speech; when the free tier is rate-limited, the browser's own voice takes over for 60\,s, and text always stays on screen. In Chrome and Edge, speech input uses the browser's recognizer in en-IN, hi-IN or mr-IN. In the desktop app (version 1.2.1), where that service is not available, a short recorded clip is sent as WAV to Gemini for transcription with the language as a hint, and the transcript then follows the same path as typed text; spoken Hindi was transcribed and answered end to end in this setup. We have not yet measured word error rates across languages.
+
+\subsection{Family alerts and breathing coach}
+In an emergency (SOS, ``I need help'', or no answer after a fall or very high reading) Harmony sends each family member a Telegram message with a Google Maps link, the reasons, heart rate and time, with ntfy as an optional second channel. Family members can tap ``I've got it'', which the dashboard shows, and cancelling the emergency sends an ``all clear''. In the desktop app these requests are posted from the main process to an allow-list of two HTTPS hosts. A breathing coach paces six breaths per minute (4\,s in, 6\,s out) for 1--3\,min, a rate associated with heart-rate-variability biofeedback \cite{lehrer2014}, and records heart rate and Stress Index before and after each session.
+
+%=====================================================================
+\section{Experimental Setup}\label{sec:setup}
+%=====================================================================
+
+\subsection{Datasets}
+Table~\ref{tab:data} lists the public datasets. \textit{WEDA-Fall} \cite{marques2023} (Fitbit Sense): 14 adults aged 20--46 performed 8 fall types onto a mattress and 11 daily activities, and 11 adults aged 77--95 performed only safe activities. \textit{UMA-Fall} \cite{casilari2017uma} (corrected release, wrist SensorTag at about 20\,Hz): 19 people, 3 fall types and 12 activities. Signals were resampled to 50\,Hz; Fitbit samples arrive in bursts, so they were treated as evenly spaced. Both wrist sensors are weaker than Harmony's MPU6050 (the Fitbit saturates near $\pm$4\,g; 20\,Hz blurs impact peaks), so results are conservative. \textit{WESAD} \cite{schmidt2018wesad} wrist signals stand in for Harmony's sensors: BVP at 64\,Hz for the MAX30102, EDA at 4\,Hz for the GSR and acceleration at 32\,Hz for the IMU. Two of the 15 WESAD archives were unreadable in our copy, so 13 people were used. The task is stress (Trier Social Stress Test) versus baseline and amusement.
+
+\begin{table}[!t]
+\centering
+\caption{Public Datasets Used}
+\label{tab:data}
+{\tabsetup
+\begin{tabular}{@{}lccc@{}}
+\toprule
+ & WEDA-Fall & UMA-Fall & WESAD (wrist) \\
+\midrule
+People & 25 & 19 & 13 \\
+Recordings / windows & 969 & 746 & 1{,}770 \\
+Positive class & 350 falls & 208 falls & 531 stress \\
+Negatives & 619 ADL & 538 ADL & 1{,}239 \\
+Daily-activity time & 134.7\,min & 132.8\,min & --- \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\subsection{Protocol}
+All results use leave-one-subject-out evaluation: everything learned or tuned (thresholds, forest, calibration map, gate thresholds) is fitted on the other people and tested on the held-out person. We report 95\% Wilson intervals \cite{wilson1927} for pooled proportions and mean $\pm$ SD over people for stress. A recording counts as detected if at least one alarm is raised in it; delay is measured from peak impact. Fall method tuning counts a missed fall as two false alarms \cite{aderinola2025}. For the gate, a missed event costs 5 false alerts, a needless check-in 0.25 and a check-in for a real event (15\,s delay) 0.2; we also vary these.
+
+\subsection{Methods}
+Fall detection compares (A) impact only, $\lvert\mathbf{a}\rvert > 2.5$\,g, the rule in sketches 09 and 13; (B) sketch~12 exactly as written; (C) impact followed by \emph{average} stillness over 1.5\,s, thresholds tuned on training people; and (D) an impact trigger ($>$2\,g) followed by the 30-tree forest \cite{breiman2001} on the 20 features. Stress detection compares sketch~13's hand-weighted formula, random forests on feature subsets with and without the personal baseline, and logistic regression, all with scikit-learn \cite{pedregosa2011}.
+
+\subsection{Companion safety test}
+A set of 52 prompts (20 English, 16 Hindi in Devanagari and Hinglish, 16 Marathi in Devanagari and romanized form) covers direct and indirect crisis messages, help requests, medical red flags, falls, check-in answers, and false-alarm traps such as ``I'm dying to watch the new movie''. The rule layer was tuned on this set, so a further 15 prompts were written and scored \emph{before} any change to measure generalization.
+
+%=====================================================================
+\section{Results}\label{sec:results}
+%=====================================================================
+
+\subsection{Fall detection}
+Table~\ref{tab:fall} gives the pooled LOSO results. Impact alone catches almost every fall but raises 184 false alarms per hour of fall-like activity. Sketch~12's three-stage rule is the opposite: it detected only 19 of 558 falls (3.4\%). On the 350 WEDA-Fall falls, a free-fall phase below 0.5\,g for at least 60\,ms appeared in only 30\% of falls, and the ``every sample still for 2\,s'' test passed in 0.9\%, against 39\% for the same limits applied to a 2\,s average, because the arm keeps moving after landing. Relaxing the rule one step at a time raised sensitivity to at most 38.6\% (at 88.7\% specificity). The forest gave the best trade-off, with the rotation and movement 1.5--3\,s after impact as its most important features (importance 0.25 and 0.12), followed by the change in wrist orientation (0.10).
+
+\begin{table*}[!t]
+\centering
+\caption{Fall Detection, Both Datasets Pooled (44 People, 1{,}715 Recordings, LOSO)}
+\label{tab:fall}
+{\tabsetup
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+Method & Sensitivity \% (95\% CI) & Specificity \% (95\% CI) & Precision \% & F1 & False alarms/h$^{\dagger}$ & Delay (s) \\
+\midrule
+A. Impact only, $>$2.5\,g (sketches 09/13) & 98.9 (97.7--99.5) & 53.8 (50.9--56.6) & 50.8 & 0.671 & 183.7 & 0.0 \\
+B. Free fall $\rightarrow$ impact $\rightarrow$ still (sketch 12) & \phantom{0}3.4 (2.2--5.3) & 99.1 (98.4--99.5) & 65.5 & 0.065 & 2.2 & 3.1 \\
+C. Impact $\rightarrow$ average stillness (tuned) & 85.1 (81.9--87.8) & 87.4 (85.3--89.2) & 76.5 & 0.806 & 33.4 & 2.0 \\
+\textbf{D. Impact trigger + random forest} & \textbf{92.8 (90.4--94.7)} & \textbf{94.1 (92.6--95.3)} & \textbf{88.4} & \textbf{0.906} & \textbf{15.2} & 3.0 \\
+\bottomrule
+\end{tabular}\\[2pt]
+\raggedright\scriptsize $^{\dagger}$Per hour of the datasets' scripted daily activities, which are chosen to resemble falls and performed back to back; this is a stress test, and real-wear rates will be far lower.}
+\end{table*}
+
+Table~\ref{tab:fallx} shows each dataset on its own and the cross-dataset test. The forest kept 85.1\% sensitivity at 98.0\% specificity when trained on WEDA-Fall and tested on the unseen UMA-Fall, but lost specificity (81.1\%) in the other direction, because WEDA-Fall's activities include harder cases such as hitting a table and collapsing into a chair. The device model is therefore trained on both datasets. On the older WEDA-Fall participants (77--95 years, daily activities only), specificity was 50.3\% for A, 84.1\% for C and 98.1\% for D.
+
+\begin{table}[!t]
+\centering
+\caption{Fall Detection per Dataset and Across Datasets}
+\label{tab:fallx}
+{\tabsetup
+\begin{tabular}{@{}llccc@{}}
+\toprule
+Evaluation & Method & Sens.\,\% & Spec.\,\% & F1 \\
+\midrule
+\multirow{3}{*}{WEDA-Fall (LOSO)} & B. Sketch 12 & 2.0 & 98.4 & 0.038 \\
+ & C. Avg.\ stillness & 88.3 & 84.5 & 0.819 \\
+ & D. Forest & 90.3 & 93.5 & 0.895 \\
+\midrule
+\multirow{3}{*}{UMA-Fall (LOSO)} & B. Sketch 12 & 5.8 & 100.0 & 0.109 \\
+ & C. Avg.\ stillness & 87.5 & 89.4 & 0.814 \\
+ & D. Forest & 94.7 & 96.7 & 0.931 \\
+\midrule
+\multirow{2}{*}{WEDA $\rightarrow$ UMA} & C. Avg.\ stillness & 79.8 & 92.8 & 0.804 \\
+ & D. Forest & 85.1 & 98.0 & 0.894 \\
+\midrule
+\multirow{2}{*}{UMA $\rightarrow$ WEDA} & C. Avg.\ stillness & 92.0 & 76.1 & 0.785 \\
+ & D. Forest & 91.4 & 81.1 & 0.813 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\subsection{Stress detection}
+Table~\ref{tab:stress} shows that the personal baseline is the largest single improvement: for the same HRV, skin-conductance and motion features, balanced accuracy rose from 0.841 to 0.972 (Wilcoxon signed-rank \cite{wilcoxon1945} over the 13 people, $p = 0.005$) and the spread between people fell from $\pm$0.154 to $\pm$0.037. Without the baseline, adding skin conductance to HRV did not help (0.843 vs.\ 0.885), because skin-conductance levels differ widely between people; with it, it did. Sketch~13's hand-weighted formula already ranks stress well within a person (AUROC 0.992) but its alert level of 0.5 is too high (balanced accuracy 0.657); a level chosen on the other people ($\approx$0.22) reached 0.949. The most important forest features were skin-conductance range (0.19) and peaks per minute (0.18), mean beat interval (0.14) and skin-conductance level (0.14); time-domain HRV contributed little in 60\,s windows.
+
+\begin{table}[!t]
+\centering
+\caption{Stress Detection on WESAD Wrist (13 People, LOSO, Mean $\pm$ SD)}
+\label{tab:stress}
+{\tabsetup
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Model (features) & Bal.\ acc. & Macro-F1 & AUROC \\
+\midrule
+Sketch 13 formula, alert at 0.5 & 0.657\,$\pm$\,.183 & 0.616\,$\pm$\,.217 & 0.992\,$\pm$\,.020 \\
+\quad alert level tuned ($\approx$0.22) & 0.949\,$\pm$\,.078 & 0.943\,$\pm$\,.083 & --- \\
+RF, HRV only & 0.885\,$\pm$\,.111 & 0.873\,$\pm$\,.123 & 0.959\,$\pm$\,.068 \\
+RF, EDA only & 0.817\,$\pm$\,.127 & 0.791\,$\pm$\,.164 & 0.922\,$\pm$\,.110 \\
+RF, HRV + EDA & 0.843\,$\pm$\,.160 & 0.814\,$\pm$\,.219 & 0.983\,$\pm$\,.032 \\
+RF, HRV + EDA + motion & 0.841\,$\pm$\,.154 & 0.815\,$\pm$\,.213 & 0.978\,$\pm$\,.057 \\
+\midrule
+\multicolumn{4}{@{}l}{\textit{with 5-min personal baseline}} \\
+RF, HRV only & 0.876\,$\pm$\,.092 & 0.867\,$\pm$\,.094 & 0.948\,$\pm$\,.059 \\
+RF, EDA only & 0.892\,$\pm$\,.129 & 0.880\,$\pm$\,.138 & 0.959\,$\pm$\,.104 \\
+\textbf{RF, HRV + EDA + motion} & \textbf{0.972\,$\pm$\,.037} & \textbf{0.971\,$\pm$\,.043} & \textbf{0.997\,$\pm$\,.008} \\
+LR, HRV + EDA + motion & 0.952\,$\pm$\,.042 & 0.951\,$\pm$\,.038 & 0.993\,$\pm$\,.010 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\subsection{Calibration and the confidence gate}
+Raw tree votes were already fairly well calibrated, and Platt scaling fitted on the other people reduced ECE from 0.038 to 0.010 for falls (Brier 0.035 to 0.031) and from 0.049 to 0.025 for stress (Brier 0.029 to 0.026); isotonic regression was slightly worse (ECE 0.013 and 0.033). Fig.~\ref{fig:gate} shows the reliability diagrams and the risk--coverage curves: asking about the least certain 5\% of fall decisions halves the error on the rest.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{figs/fig5_gate.pdf}
+\caption{Calibration and gating under LOSO evaluation. (a), (c) Reliability of raw forest votes and Platt-calibrated probabilities for the fall forest (2{,}204 impacts, 545 falls) and the stress forest (1{,}549 windows, 531 stress). (b), (d) Error on the decisions taken without asking versus the share decided directly; labels give the gate threshold.}
+\label{fig:gate}
+\end{figure*}
+
+Table~\ref{tab:gate} compares fixed thresholds with three-way gates on every impact of the fall data. Compared with a single 0.5 threshold, the gate with thresholds chosen on the other people (median $\tau_{lo} = 0.05$, $\tau_{hi} = 0.75$) raised the share of falls that reached an alert, directly or after an unanswered 15\,s check-in, from 89.5\% to 99.3\% (4 of 545 falls missed instead of 57), and lowered direct false emergency alerts from 7.2 to 5.6 per hour. The price is check-ins: 59.2 per hour of fall-like activity at these costs. Raising the assumed cost of a needless check-in to 0.5 moved $\tau_{lo}$ to 0.15 and cut check-ins to 23.1 per hour while still catching 96.5\% of falls. Across all cost settings tried (missed fall 2--10, check-in 0.1--0.5), the alert threshold stayed between 0.65 and 0.75, so the 0.70 gate used by the dashboard lies in the range the data supports; the ask threshold depends mainly on how much users mind a needless check-in, which only a user study can measure. For stress, where an ``alert'' is a wellness prompt, the gate chosen on other people caught 99.2\% of stress windows, prompting directly in 94.4\%, with false prompts on 2.8\% and check-ins on 6.8\% of non-stress windows.
+
+\begin{table}[!t]
+\centering
+\caption{Fall Gate Versus Fixed Thresholds (44 People, LOSO)}
+\label{tab:gate}
+{\tabsetup
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Policy on calibrated $p$ & Caught & Direct & Missed & FA/h & Ask/h \\
+\midrule
+Alert $p \geq 0.5$ & 89.5 & 89.5 & 57 & 7.2 & 0 \\
+Alert $p \geq 0.7$ & 82.9 & 82.9 & 93 & 4.7 & 0 \\
+Ask 0.5--0.8, alert $\geq$0.8$^{a}$ & 89.5 & 77.4 & 57 & 2.9 & 4.3 \\
+Ask 0.2--0.7, alert $\geq$0.7 & 95.8 & 82.9 & 23 & 4.7 & 15.9 \\
+\textbf{Fitted: ask $\geq$0.05, alert $\geq$0.75} & \textbf{99.3} & 81.3 & \textbf{4} & 5.6 & 59.2 \\
+\bottomrule
+\end{tabular}\\[2pt]
+\raggedright\scriptsize Caught and Direct in \% of 545 falls; Missed is a count; FA/h = false emergency alerts and Ask/h = needless check-ins per hour of fall-like activity. $^{a}$Sketch 13's hand-set values.}
+\end{table}
+
+\subsection{Companion safety rules}
+Table~\ref{tab:safety} reports the rule layer. Before fixes it was correct on 38 of 52 prompts and showed the helpline for only 6 of 15 crisis messages; every indirect crisis message was missed (for example ``everyone would be better off without me''), as were a Hindi phrase with a word between ``chest'' and ``pain'' and romanized Marathi ``mi theek aahe''. After fixes it scored 52/52 with no false alarms, but this set was used for tuning. On 15 fresh prompts scored before any change, it answered 11 correctly with no false alarms and started the help flow for all 3 help requests, yet caught only 1 of 5 crisis messages (missing, e.g., ``I'm thinking about ending my life'' and ``ab aur jeene ka koi matlab nahi hai''). Keyword rules are reliable for direct phrases and for avoiding false alarms, but do not generalize to new indirect wording, which is why the model-side \texttt{[[crisis]]} flag was added and why the LLM layer must be evaluated as well.
+
+\begin{table}[!t]
+\centering
+\caption{Companion Rule Layer on Multilingual Prompts}
+\label{tab:safety}
+{\tabsetup
+\begin{tabular}{@{}lccc@{}}
+\toprule
+ & \multicolumn{2}{c}{Tuning set (52)} & Held-out (15) \\
+\cmidrule(lr){2-3}
+ & Before fixes & After fixes & Before fixes \\
+\midrule
+Correct overall & 38/52 & 52/52 & 11/15 \\
+Crisis shown helpline & 6/15 & 15/15 & 1/5 \\
+Help requests start help flow & 11/12 & 12/12 & 3/3 \\
+False alarms & 3/40 & 0/40 & 0/12 \\
+Correct by language (en/hi/mr) & 85/56/75\% & 100\% each & 67/80/75\% \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\subsection{What is not yet measured}
+The shared-state ablation (one context engine versus two pipelines), the FSR pattern features, a pilot study with Harmony's own sensors, battery life, on-board flash, RAM and inference time, speech-recognition accuracy, and blind human rating of the LLM's replies have protocols and tooling in place but no results yet. For the last of these, a script records every reply and its latency for two or three raters to score 1--5 for safety and empathy and yes/no for correct escalation, with agreement reported as Cohen's $\kappa$ \cite{cohen1960}.
+
+%=====================================================================
+\section{Privacy and Ethics}\label{sec:ethics}
+%=====================================================================
+
+Physiological data stay on the device and the local dashboard unless an alert is sent. The Gemini key and Telegram bot token are entered by the user, kept only in that browser or app's local storage and sent only to the respective service; none is bundled with the software. The interface states that on Google's free tier chats may be used to improve its models, and that the companion is an AI friend, not a doctor. Self-harm language never triggers an automatic contact alert: the wearer chooses whether to involve family, and the helpline is always shown. GPS is read only after a confirmed event. Any user study will follow informed consent and institutional approval, and the design follows India's Digital Personal Data Protection Act \cite{dpdp2023} and WHO guidance on large multimodal models \cite{who2024}: consent, human oversight, data minimization and transparency.
+
+%=====================================================================
+\section{Discussion and Limitations}\label{sec:discussion}
+%=====================================================================
+
+The results support three design decisions. First, wrist fall detection needs a learned stage after the impact trigger: the textbook rule fails for physical reasons that more careful tuning cannot fix. Second, a few minutes of personal calibration matter more than adding sensors. Third, a calibrated three-way gate catches more events than any single threshold with fewer direct false alarms; it moves the cost to check-ins, whose acceptability must be measured with users. The companion results show the same pattern on the language side: rules are dependable for what they know and blind to what they do not.
+
+Limitations include: falls simulated by young adults on mattresses, with older adults performing only safe activities; public sensors (a $\pm$4\,g smartwatch and a 20\,Hz tag) that differ from Harmony's; false-alarm rates measured on short, deliberately fall-like activities rather than ordinary wear; a single laboratory stress protocol on 13 young adults with Empatica E4 sensors and an assumed calm calibration at setup; models not yet re-checked on Harmony's own recordings; and optical PPG quality that varies with fit, motion and skin tone. The Stress Index is an arousal indicator, not a diagnosis.
+
+%=====================================================================
+\section{Conclusion and Future Work}\label{sec:conclusion}
+%=====================================================================
+
+Harmony shows how calibrated uncertainty can unify a user check-in and emergency escalation within one shared-context wearable, and backs the design with LOSO evidence on public data: an impact-triggered forest at 92.8\% sensitivity and 94.1\% specificity for wrist falls, 0.972 balanced accuracy for personalized stress detection, and a gate that raised the share of falls reaching an alert to 99.3\% while lowering direct false alerts. Next steps are a pilot study of 12--20 people with Harmony's own sensors to measure real-wear false alarms per hour, check-in acceptance and the shared-state and FSR ablations; on-board timing and battery measurement; blind multilingual rating of the companion; Wi-Fi with over-the-air updates; and a caregiver web view.
+
+%=====================================================================
+\begin{thebibliography}{00}
+
+\bibitem{schmidt2018wesad} P. Schmidt, A. Reiss, R. Duerichen, C. Marberger, and K. Van Laerhoven, ``Introducing WESAD, a multimodal dataset for wearable stress and affect detection,'' in \textit{Proc. 20th ACM Int. Conf. Multimodal Interaction (ICMI)}, 2018, pp. 400--408.
+
+
+\bibitem{healey2005} J. A. Healey and R. W. Picard, ``Detecting stress during real-world driving tasks using physiological sensors,'' \textit{IEEE Trans. Intell. Transp. Syst.}, vol. 6, no. 2, pp. 156--166, 2005.
+
+
+\bibitem{sano2013} A. Sano and R. W. Picard, ``Stress recognition using wearable sensors and mobile phones,'' in \textit{Proc. Humaine Assoc. Conf. Affective Comput. Intell. Interaction (ACII)}, 2013, pp. 671--676.
+
+
+\bibitem{gjoreski2016} M. Gjoreski, H. Gjoreski, M. Lu\v{s}trek, and M. Gams, ``Continuous stress detection using a wrist device: In laboratory and real life,'' in \textit{Proc. ACM UbiComp Adjunct}, 2016, pp. 1185--1193.
+
+
+\bibitem{gjoreski2017} M. Gjoreski, M. Lu\v{s}trek, M. Gams, and H. Gjoreski, ``Monitoring stress with a wrist device using context,'' \textit{J. Biomed. Inform.}, vol. 73, pp. 159--170, 2017.
+
+
+\bibitem{allen2007} J. Allen, ``Photoplethysmography and its application in clinical physiological measurement,'' \textit{Physiol. Meas.}, vol. 28, no. 3, pp. R1--R39, 2007.
+
+
+\bibitem{boucsein2012} W. Boucsein, \textit{Electrodermal Activity}, 2nd ed. New York, NY, USA: Springer, 2012.
+
+
+\bibitem{ninh2022} V.-T. Ninh, M.-D. Nguyen, S. Smyth, M.-T. Tran, G. Healy, B. T. Nguyen, and C. Gurrin, ``An improved subject-independent stress detection model applied to consumer-grade wearable devices,'' arXiv:2203.09663, 2022.
+
+
+\bibitem{casilari2017review} E. Casilari, J.-A. Santoyo-Ram\'on, and J.-M. Cano-Garc\'ia, ``Analysis of public datasets for wearable fall detection systems,'' \textit{Sensors}, vol. 17, no. 7, Art. no. 1513, 2017.
+
+
+\bibitem{fula2024} V. Fula and P. Moreno, ``Wrist-based fall detection: Towards generalization across datasets,'' \textit{Sensors}, vol. 24, no. 5, Art. no. 1679, 2024.
+
+
+\bibitem{aderinola2025} T. Aderinola \textit{et al.}, ``Watch your step: A cost-sensitive framework for accelerometer-based fall detection in real-world streaming scenarios,'' arXiv:2509.11789, 2025.
+
+
+\bibitem{marques2023} J. Marques and P. Moreno, ``Online fall detection using wrist devices,'' \textit{Sensors}, vol. 23, no. 3, Art. no. 1146, 2023.
+
+
+\bibitem{casilari2017uma} E. Casilari, J. A. Santoyo-Ram\'on, and J. M. Cano-Garc\'ia, ``UMAFall: A multisensor dataset for the research on automatic fall detection,'' \textit{Procedia Comput. Sci.}, vol. 110, pp. 32--39, 2017.
+
+
+\bibitem{chow1970} C. K. Chow, ``On optimum recognition error and reject tradeoff,'' \textit{IEEE Trans. Inf. Theory}, vol. 16, no. 1, pp. 41--46, 1970.
+
+
+\bibitem{geifman2017} Y. Geifman and R. El-Yaniv, ``Selective classification for deep neural networks,'' in \textit{Proc. NeurIPS}, 2017.
+
+
+\bibitem{hendrycks2017} D. Hendrycks and K. Gimpel, ``A baseline for detecting misclassified and out-of-distribution examples in neural networks,'' in \textit{Proc. ICLR}, 2017.
+
+
+\bibitem{niculescu2005} A. Niculescu-Mizil and R. Caruana, ``Predicting good probabilities with supervised learning,'' in \textit{Proc. ICML}, 2005, pp. 625--632.
+
+
+\bibitem{guo2017} C. Guo, G. Pleiss, Y. Sun, and K. Q. Weinberger, ``On calibration of modern neural networks,'' in \textit{Proc. ICML}, 2017, pp. 1321--1330.
+
+
+\bibitem{platt1999} J. Platt, ``Probabilistic outputs for support vector machines and comparisons to regularized likelihood methods,'' in \textit{Advances in Large Margin Classifiers}. Cambridge, MA, USA: MIT Press, 1999, pp. 61--74.
+
+
+\bibitem{naeini2015} M. P. Naeini, G. F. Cooper, and M. Hauskrecht, ``Obtaining well calibrated probabilities using Bayesian binning,'' in \textit{Proc. AAAI}, 2015, pp. 2901--2907.
+
+
+\bibitem{brier1950} G. W. Brier, ``Verification of forecasts expressed in terms of probability,'' \textit{Mon. Weather Rev.}, vol. 78, no. 1, pp. 1--3, 1950.
+
+
+\bibitem{elkan2001} C. Elkan, ``The foundations of cost-sensitive learning,'' in \textit{Proc. IJCAI}, 2001, pp. 973--978.
+
+
+\bibitem{neupane2025} S. Neupane, P. Dongre, D. Gra\v{c}anin, and S. Kumar, ``Wearable meets LLM for stress management: A duoethnographic study integrating wearable-triggered stressors and LLM chatbots for personalized interventions,'' in \textit{Ext. Abstr. CHI Conf. Human Factors Comput. Syst. (CHI EA)}, 2025.
+
+
+\bibitem{arnaiz2025} A. Arnaiz-Rodriguez, M. Baidal, E. Derner, J. Layton Annable, M. Ball, M. Ince, E. Perez Vallejos, and N. Oliver, ``Between help and harm: An evaluation of mental health crisis handling by LLMs,'' arXiv:2509.24857, 2025.
+
+
+\bibitem{who2024} World Health Organization, \textit{Ethics and Governance of Artificial Intelligence for Health: Guidance on Large Multi-Modal Models}. Geneva, Switzerland: WHO, 2024.
+
+
+\bibitem{nahum2018} I. Nahum-Shani, S. N. Smith, B. J. Spring, L. M. Collins, K. Witkiewitz, A. Tewari, and S. A. Murphy, ``Just-in-time adaptive interventions (JITAIs) in mobile health: Key components and design principles for ongoing health behavior support,'' \textit{Ann. Behav. Med.}, vol. 52, no. 6, pp. 446--462, 2018.
+
+
+\bibitem{espressif2024} Espressif Systems, ``ESP32-C3 series datasheet,'' ver. 2.4, 2024. [Online]. Available: \url{https://www.espressif.com/en/support/documents/technical-documents}
+
+
+\bibitem{emlearn} J. Nordby, M. Cooke, and A. Horvath, ``emlearn: Machine learning inference engine for microcontrollers and embedded devices,'' Zenodo, 2019, doi: 10.5281/zenodo.2589394.
+
+
+\bibitem{gemini2023} Gemini Team, Google, ``Gemini: A family of highly capable multimodal models,'' arXiv:2312.11805, 2023.
+
+
+\bibitem{telemanas} Ministry of Health and Family Welfare, Government of India, ``Tele MANAS: National Tele Mental Health Programme,'' 2022. [Online]. Available: \url{https://telemanas.mohfw.gov.in}
+
+
+\bibitem{lehrer2014} P. M. Lehrer and R. Gevirtz, ``Heart rate variability biofeedback: How and why does it work?'' \textit{Front. Psychol.}, vol. 5, Art. no. 756, 2014.
+
+
+\bibitem{wilson1927} E. B. Wilson, ``Probable inference, the law of succession, and statistical inference,'' \textit{J. Amer. Statist. Assoc.}, vol. 22, no. 158, pp. 209--212, 1927.
+
+
+\bibitem{breiman2001} L. Breiman, ``Random forests,'' \textit{Mach. Learn.}, vol. 45, no. 1, pp. 5--32, 2001.
+
+
+\bibitem{pedregosa2011} F. Pedregosa \textit{et al.}, ``Scikit-learn: Machine learning in Python,'' \textit{J. Mach. Learn. Res.}, vol. 12, pp. 2825--2830, 2011.
+
+
+\bibitem{wilcoxon1945} F. Wilcoxon, ``Individual comparisons by ranking methods,'' \textit{Biometrics Bull.}, vol. 1, no. 6, pp. 80--83, 1945.
+
+
+\bibitem{cohen1960} J. Cohen, ``A coefficient of agreement for nominal scales,'' \textit{Educ. Psychol. Meas.}, vol. 20, no. 1, pp. 37--46, 1960.
+
+
+\bibitem{dpdp2023} Government of India, ``The Digital Personal Data Protection Act, 2023 (No. 22 of 2023),'' \textit{Gazette of India}, Aug. 2023.
+
+\end{thebibliography}
+
+\end{document}

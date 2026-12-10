@@ -1,0 +1,12 @@
+{
+ "name": "harmony_stress",
+ "trees": 30,
+ "max_depth": 8,
+ "nodes": 1224,
+ "leaves": 627,
+ "features": 15,
+ "c_vs_sklearn_agreement": 0.9987088444157521,
+ "c_vs_sklearn_majority_vote_agreement": 1.0,
+ "header_bytes": 100112,
+ "host_object_size": "   9663\t      0\t      0\t   9663\t   25bf\t/tmp/tmp5op_cggn/m.o"
+}

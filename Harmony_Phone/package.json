@@ -1,0 +1,33 @@
+{
+  "name": "harmony-phone",
+  "productName": "Harmony",
+  "version": "1.0.2",
+  "description": "Harmony wearable dashboard for iPhone and Android: talks to the band over Bluetooth LE.",
+  "private": true,
+  "scripts": {
+    "web": "node scripts/build-web.js",
+    "sync": "npm run web && npx cap sync",
+    "android": "npm run sync && cd android && ./gradlew assembleDebug",
+    "ios": "npm run sync && npx cap open ios",
+    "icons": "npx @capacitor/assets generate --iconBackgroundColor '#ffffff' --splashBackgroundColor '#ffffff' --iconBackgroundColorDark '#000000' --splashBackgroundColorDark '#000000'",
+    "test": "node --test tests/phone.test.js && node tests/phone-browser.cjs"
+  },
+  "dependencies": {
+    "@capacitor-community/bluetooth-le": "8.4.0",
+    "@capacitor-community/speech-recognition": "8.0.0",
+    "@capacitor-community/text-to-speech": "8.0.2",
+    "@capacitor/android": "8.6.3",
+    "@capacitor/app": "8.1.2",
+    "@capacitor/core": "8.6.3",
+    "@capacitor/geolocation": "8.2.6",
+    "@capacitor/haptics": "8.0.2",
+    "@capacitor/ios": "8.6.3",
+    "@capacitor/local-notifications": "8.3.1",
+    "@capacitor/splash-screen": "8.0.2",
+    "@capawesome-team/capacitor-android-foreground-service": "8.1.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.6.3",
+    "esbuild": "^0.25.0"
+  }
+}

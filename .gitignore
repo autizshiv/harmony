@@ -1,0 +1,67 @@
+# macOS
+.DS_Store
+Icon?
+Icon
+
+# Dependencies
+node_modules/
+
+# Build outputs and installers
+dist/
+out/
+*.dmg
+*.exe
+*.apk
+*.aab
+*.zip
+Harmony_Installers/*
+!Harmony_Installers/How to install Harmony.md
+
+# Old copies, backups and scratch folders
+_backup*/
+_to_delete/
+Harmony_Dashboard 2/
+Harmony_Dashboard 3/
+/index.html
+
+# Generated copies of the dashboard (rebuilt with `npm run sync`)
+Harmony_App/web/
+Harmony_Phone/www/
+Harmony_Phone/android/app/src/main/assets/public/
+
+# Android / Gradle
+.gradle/
+.kotlin/
+build/
+!Harmony_App/build/
+local.properties
+*.keystore
+*.jks
+
+# iOS / Xcode
+Harmony_Phone/ios/App/Pods/
+Harmony_Phone/ios/App/build/
+DerivedData/
+xcuserdata/
+
+# Public datasets (download them yourself, see Harmony_Evaluation/RESULTS.md)
+Harmony_Evaluation/data/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# LaTeX build files
+*.aux
+*.log
+*.out
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+
+# Secrets
+.env
+.env.*
+*.pem
+*.p12

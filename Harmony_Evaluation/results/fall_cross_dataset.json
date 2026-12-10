@@ -1,0 +1,152 @@
+{
+ "WEDA-Fall -> UMA-Fall": {
+  "B_firmware_v2": {
+   "sensitivity": 0.057692307692307696,
+   "sens_ci": [
+    0.033306659423514705,
+    0.09811984037633575
+   ],
+   "specificity": 1.0,
+   "spec_ci": [
+    0.9929101050934444,
+    1.0
+   ],
+   "precision": 1.0,
+   "f1": 0.1090909090909091,
+   "false_alarms_per_hour": 0.0,
+   "total_false_alarms": 0,
+   "tp": 12,
+   "fn": 196,
+   "fp_trials": 0,
+   "tn": 538,
+   "median_delay_s": 3.04,
+   "cost": 392.0
+  },
+  "C_impact_still (source-tuned)": {
+   "sensitivity": 0.7980769230769231,
+   "sens_ci": [
+    0.7383432041212936,
+    0.8469998068831552
+   ],
+   "specificity": 0.9275092936802974,
+   "spec_ci": [
+    0.9024355728497492,
+    0.9465210225833075
+   ],
+   "precision": 0.8097560975609757,
+   "f1": 0.8038740920096854,
+   "false_alarms_per_hour": 18.067799417313466,
+   "total_false_alarms": 40,
+   "tp": 166,
+   "fn": 42,
+   "fp_trials": 39,
+   "tn": 499,
+   "median_delay_s": 1.9799999999999995,
+   "cost": 123.0,
+   "params": {
+    "impact_g": 3.5,
+    "still_dev_g": 0.35,
+    "still_gyro_dps": 100,
+    "still_s": 1.5,
+    "ff_g": 1.01
+   }
+  },
+  "D_random_forest (source-trained)": {
+   "sensitivity": 0.8509615384615384,
+   "sens_ci": [
+    0.7962193382550128,
+    0.8929748521211928
+   ],
+   "specificity": 0.9795539033457249,
+   "spec_ci": [
+    0.9637621165945243,
+    0.9885457165434262
+   ],
+   "precision": 0.9414893617021277,
+   "f1": 0.8939393939393939,
+   "false_alarms_per_hour": 5.4203398251940405,
+   "total_false_alarms": 12,
+   "tp": 177,
+   "fn": 31,
+   "fp_trials": 11,
+   "tn": 527,
+   "median_delay_s": 3.0,
+   "cost": 73.0
+  }
+ },
+ "UMA-Fall -> WEDA-Fall": {
+  "B_firmware_v2": {
+   "sensitivity": 0.02,
+   "sens_ci": [
+    0.009720915496843117,
+    0.04070164646308471
+   ],
+   "specificity": 0.9838449111470113,
+   "spec_ci": [
+    0.9705195123977358,
+    0.9912017342241982
+   ],
+   "precision": 0.4117647058823529,
+   "f1": 0.03814713896457766,
+   "false_alarms_per_hour": 4.453824969627388,
+   "total_false_alarms": 10,
+   "tp": 7,
+   "fn": 343,
+   "fp_trials": 10,
+   "tn": 609,
+   "median_delay_s": 3.24,
+   "cost": 696.0
+  },
+  "C_impact_still (source-tuned)": {
+   "sensitivity": 0.92,
+   "sens_ci": [
+    0.8868070101047589,
+    0.9440732481803042
+   ],
+   "specificity": 0.7609046849757674,
+   "spec_ci": [
+    0.7257589037549153,
+    0.7928320188809523
+   ],
+   "precision": 0.6851063829787234,
+   "f1": 0.7853658536585365,
+   "false_alarms_per_hour": 69.47966952618725,
+   "total_false_alarms": 156,
+   "tp": 322,
+   "fn": 28,
+   "fp_trials": 148,
+   "tn": 471,
+   "median_delay_s": 1.9799999999999995,
+   "cost": 204.0,
+   "params": {
+    "impact_g": 3.0,
+    "still_dev_g": 0.25,
+    "still_gyro_dps": 100,
+    "still_s": 1.5,
+    "ff_g": 1.01
+   }
+  },
+  "D_random_forest (source-trained)": {
+   "sensitivity": 0.9142857142857143,
+   "sens_ci": [
+    0.8802742945089634,
+    0.9393014704660987
+   ],
+   "specificity": 0.8109854604200323,
+   "spec_ci": [
+    0.7782592555642341,
+    0.8398754355032859
+   ],
+   "precision": 0.7322654462242563,
+   "f1": 0.8132147395171537,
+   "false_alarms_per_hour": 52.555134641603175,
+   "total_false_alarms": 118,
+   "tp": 320,
+   "fn": 30,
+   "fp_trials": 117,
+   "tn": 502,
+   "median_delay_s": 3.0,
+   "cost": 177.0
+  }
+ }
+}

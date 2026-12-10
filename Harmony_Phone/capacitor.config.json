@@ -1,0 +1,17 @@
+{
+  "appId": "edu.harmony.phone",
+  "appName": "Harmony",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": true
+  },
+  "ios": {
+    "contentInset": "never",
+    "limitsNavigationsToAppBoundDomains": false
+  },
+  "plugins": {
+    "SystemBars": { "insetsHandling": "css", "style": "DEFAULT" },
+    "SplashScreen": { "launchShowDuration": 600, "launchAutoHide": true, "backgroundColor": "#ffffff", "showSpinner": false },
+    "LocalNotifications": { "smallIcon": "ic_stat_harmony", "iconColor": "#1d1d1f" }
+  }
+}

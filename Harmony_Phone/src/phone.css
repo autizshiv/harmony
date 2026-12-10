@@ -1,0 +1,60 @@
+/* Harmony on a phone: same look as the laptop page, arranged for one thumb. Loaded after style.css. */
+html.phone{
+  --tabh:56px;
+  --sat:max(env(safe-area-inset-top,0px),var(--safe-area-inset-top,0px));
+  --sab:max(env(safe-area-inset-bottom,0px),var(--safe-area-inset-bottom,0px));
+  --sal:max(env(safe-area-inset-left,0px),var(--safe-area-inset-left,0px));
+  --sar:max(env(safe-area-inset-right,0px),var(--safe-area-inset-right,0px));
+  -webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%;
+}
+html.phone body{padding-bottom:calc(var(--tabh) + var(--sab));padding-left:var(--sal);padding-right:var(--sar)}
+html.phone .nav{padding-top:var(--sat)}
+html.phone .nav,html.phone .tabbar{-webkit-user-select:none;user-select:none}
+html.phone .toast{top:calc(var(--navh,104px) + 8px)}
+
+/* only the chosen tab's sections */
+html.phone main>[data-tab]:not(.tab-on){display:none!important}
+html.phone .devsec{background:var(--canvas);padding:0 0 56px}
+html.phone .devsec .device{background:var(--paper);border-radius:18px;padding:22px}
+html.phone .readings{padding-bottom:16px}
+html.phone .talk .two{display:block}
+
+/* the check-in banner stays in view under the top bar, whatever tab is open */
+html.phone .banner{position:sticky;top:var(--navh,104px);z-index:9}
+html.phone .bin{padding-block:14px}
+html.phone .bbtns{width:100%}
+html.phone .bbtns .pill{flex:1;min-height:48px;font-size:17px}
+
+/* bigger touch targets */
+html.phone .pill{min-height:44px}
+html.phone .seg{min-height:34px;font-size:14px}
+html.phone .link{min-height:44px}
+html.phone .scn button{min-height:44px}
+html.phone .icon{width:44px;height:44px}
+html.phone select,html.phone input:not([type]),html.phone input[type=password],html.phone input[type=number]{min-height:44px;font-size:16px} /* 16px: iPhone doesn't zoom in on focus */
+html.phone .foot summary{padding:16px 0;font-size:16px}
+
+/* Home: status first, less air above it */
+html.phone .hero{padding:40px 0 36px}
+html.phone .trace{padding:40px 0}
+
+/* Bao: the chat fills the screen, the message box sits above the tab bar */
+html.phone[data-tab=bao] .talk{padding:16px 0 8px}
+html.phone[data-tab=bao] .chatlog{height:max(200px,calc(100dvh - var(--navh,104px) - var(--tabh) - var(--sab) - 330px))}
+html.phone.typing[data-tab=bao] .chatlog{height:max(160px,calc(100dvh - var(--navh,104px) - 300px))}
+html.phone .chatform input{min-height:44px}
+html.phone .msg{font-size:16px}
+
+/* tab bar */
+.tabbar{position:fixed;z-index:20;left:0;right:0;bottom:0;display:flex;justify-content:space-around;
+  padding:4px calc(8px + var(--sar)) var(--sab) calc(8px + var(--sal));min-height:var(--tabh);
+  background:color-mix(in srgb,var(--paper) 82%,transparent);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);
+  border-top:1px solid color-mix(in srgb,var(--hair) 70%,transparent)}
+.tabbar button{position:relative;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:48px;
+  font-size:11px;font-weight:500;letter-spacing:0;color:var(--ink3);background:none;border:0;padding:0}
+.tabbar button.on{color:var(--act)}
+.tabbar .badge{position:absolute;top:6px;left:calc(50% + 8px);width:8px;height:8px;border-radius:50%;background:var(--l3)}
+html.phone.typing .tabbar{display:none}
+html.phone.typing body{padding-bottom:0}
+html:not(.phone) .tabbar{display:none}
+@media (prefers-reduced-motion:no-preference){.tabbar button svg{transition:transform .2s var(--ease)}.tabbar button:active svg{transform:scale(.88)}}

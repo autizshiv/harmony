@@ -1,0 +1,453 @@
+{
+ "name": "fall_both",
+ "score_key": "oof_votes",
+ "n": 2204,
+ "positives": 545,
+ "negative_hours": 4.4583,
+ "costs": {
+  "missed_event": 5.0,
+  "false_alert": 1.0,
+  "checkin_no_event": 0.25,
+  "checkin_event": 0.2
+ },
+ "calibration": {
+  "raw": {
+   "ece": 0.038097398669086485,
+   "brier": 0.03531105061504335,
+   "reliability": [
+    {
+     "bin": "0.0-0.1",
+     "n": 1209,
+     "mean_conf": 0.014336917562724016,
+     "frac_pos": 0.0008271298593879239
+    },
+    {
+     "bin": "0.1-0.2",
+     "n": 204,
+     "mean_conf": 0.12908496732026145,
+     "frac_pos": 0.014705882352941176
+    },
+    {
+     "bin": "0.2-0.3",
+     "n": 139,
+     "mean_conf": 0.24556354916067147,
+     "frac_pos": 0.1079136690647482
+    },
+    {
+     "bin": "0.3-0.4",
+     "n": 40,
+     "mean_conf": 0.345,
+     "frac_pos": 0.1
+    },
+    {
+     "bin": "0.4-0.5",
+     "n": 40,
+     "mean_conf": 0.41916666666666663,
+     "frac_pos": 0.2
+    },
+    {
+     "bin": "0.5-0.6",
+     "n": 52,
+     "mean_conf": 0.5455128205128205,
+     "frac_pos": 0.5
+    },
+    {
+     "bin": "0.6-0.7",
+     "n": 32,
+     "mean_conf": 0.6614583333333333,
+     "frac_pos": 0.6875
+    },
+    {
+     "bin": "0.7-0.8",
+     "n": 38,
+     "mean_conf": 0.7508771929824561,
+     "frac_pos": 0.7631578947368421
+    },
+    {
+     "bin": "0.8-0.9",
+     "n": 46,
+     "mean_conf": 0.8311594202898551,
+     "frac_pos": 0.8913043478260869
+    },
+    {
+     "bin": "0.9-1.0",
+     "n": 404,
+     "mean_conf": 0.9797854785478549,
+     "frac_pos": 0.9801980198019802
+    }
+   ]
+  },
+  "platt": {
+   "ece": 0.010162109267401968,
+   "brier": 0.03149859354632645,
+   "reliability": [
+    {
+     "bin": "0.0-0.1",
+     "n": 1488,
+     "mean_conf": 0.01058110831282065,
+     "frac_pos": 0.008736559139784945
+    },
+    {
+     "bin": "0.1-0.2",
+     "n": 102,
+     "mean_conf": 0.14351917718345752,
+     "frac_pos": 0.09803921568627451
+    },
+    {
+     "bin": "0.2-0.3",
+     "n": 35,
+     "mean_conf": 0.23602274122671402,
+     "frac_pos": 0.22857142857142856
+    },
+    {
+     "bin": "0.3-0.4",
+     "n": 32,
+     "mean_conf": 0.34863925248465416,
+     "frac_pos": 0.375
+    },
+    {
+     "bin": "0.4-0.5",
+     "n": 27,
+     "mean_conf": 0.4500127243216892,
+     "frac_pos": 0.5185185185185185
+    },
+    {
+     "bin": "0.5-0.6",
+     "n": 21,
+     "mean_conf": 0.5480912349643087,
+     "frac_pos": 0.7142857142857143
+    },
+    {
+     "bin": "0.6-0.7",
+     "n": 26,
+     "mean_conf": 0.6607883937622939,
+     "frac_pos": 0.8076923076923077
+    },
+    {
+     "bin": "0.7-0.8",
+     "n": 38,
+     "mean_conf": 0.7549093595427979,
+     "frac_pos": 0.7894736842105263
+    },
+    {
+     "bin": "0.8-0.9",
+     "n": 31,
+     "mean_conf": 0.8566928818193469,
+     "frac_pos": 0.8387096774193549
+    },
+    {
+     "bin": "0.9-1.0",
+     "n": 404,
+     "mean_conf": 0.9873245984522782,
+     "frac_pos": 0.9801980198019802
+    }
+   ]
+  },
+  "isotonic": {
+   "ece": 0.013014858977291627,
+   "brier": 0.031786104809733214,
+   "reliability": [
+    {
+     "bin": "0.0-0.1",
+     "n": 1518,
+     "mean_conf": 0.00917159481566185,
+     "frac_pos": 0.013175230566534914
+    },
+    {
+     "bin": "0.1-0.2",
+     "n": 77,
+     "mean_conf": 0.1169221657744218,
+     "frac_pos": 0.14285714285714285
+    },
+    {
+     "bin": "0.2-0.3",
+     "n": 37,
+     "mean_conf": 0.2193188448099721,
+     "frac_pos": 0.0
+    },
+    {
+     "bin": "0.4-0.5",
+     "n": 20,
+     "mean_conf": 0.45445652173913054,
+     "frac_pos": 0.55
+    },
+    {
+     "bin": "0.5-0.6",
+     "n": 34,
+     "mean_conf": 0.5353475935828877,
+     "frac_pos": 0.5
+    },
+    {
+     "bin": "0.6-0.7",
+     "n": 18,
+     "mean_conf": 0.645639083139083,
+     "frac_pos": 0.7222222222222222
+    },
+    {
+     "bin": "0.7-0.8",
+     "n": 46,
+     "mean_conf": 0.7618559618754214,
+     "frac_pos": 0.782608695652174
+    },
+    {
+     "bin": "0.8-0.9",
+     "n": 67,
+     "mean_conf": 0.8809174986404407,
+     "frac_pos": 0.9104477611940298
+    },
+    {
+     "bin": "0.9-1.0",
+     "n": 387,
+     "mean_conf": 0.9846798502000873,
+     "frac_pos": 0.9715762273901809
+    }
+   ]
+  }
+ },
+ "calibrator_used": "platt",
+ "risk_coverage": [
+  {
+   "t": 0.5,
+   "coverage": 1.0,
+   "selective_risk": 0.04038112522686026,
+   "asks_per_hour": 0.0
+  },
+  {
+   "t": 0.55,
+   "coverage": 0.9895644283121597,
+   "selective_risk": 0.036680421824850984,
+   "asks_per_hour": 2.018706681919117
+  },
+  {
+   "t": 0.6,
+   "coverage": 0.9782214156079855,
+   "selective_risk": 0.03200371057513915,
+   "asks_per_hour": 4.261714106273692
+  },
+  {
+   "t": 0.65,
+   "coverage": 0.9686932849364791,
+   "selective_risk": 0.02810304449648712,
+   "asks_per_hour": 6.280420788192808
+  },
+  {
+   "t": 0.7,
+   "coverage": 0.9519056261343013,
+   "selective_risk": 0.02478551000953289,
+   "asks_per_hour": 9.869232667160128
+  },
+  {
+   "t": 0.75,
+   "coverage": 0.9396551724137931,
+   "selective_risk": 0.020762916465475616,
+   "asks_per_hour": 12.33654083395016
+  },
+  {
+   "t": 0.8,
+   "coverage": 0.9187840290381125,
+   "selective_risk": 0.017777777777777778,
+   "asks_per_hour": 17.719758652401136
+  },
+  {
+   "t": 0.85,
+   "coverage": 0.895644283121597,
+   "selective_risk": 0.015197568389057751,
+   "asks_per_hour": 25.794585380077606
+  },
+  {
+   "t": 0.9,
+   "coverage": 0.8584392014519057,
+   "selective_risk": 0.011099365750528542,
+   "asks_per_hour": 39.47693066864051
+  },
+  {
+   "t": 0.95,
+   "coverage": 0.7944646098003629,
+   "selective_risk": 0.005139920045688178,
+   "asks_per_hour": 63.70141085166991
+  }
+ ],
+ "fixed_gates": {
+  "single threshold 0.5 (no gate)": {
+   "events": 545,
+   "non_events": 1659,
+   "event_alert": 488,
+   "event_checkin": 0,
+   "event_missed": 57,
+   "false_alert": 32,
+   "checkin_no_event": 0,
+   "event_caught": 0.8954128440366973,
+   "event_direct": 0.8954128440366973,
+   "false_alerts_per_hour": 7.177623757934638,
+   "checkins_per_hour": 0.0,
+   "false_alerts_avoided_vs_single_threshold": null,
+   "lo": 0.5,
+   "hi": 0.5
+  },
+  "paper: alert >= 0.70, no check-in": {
+   "events": 545,
+   "non_events": 1659,
+   "event_alert": 452,
+   "event_checkin": 0,
+   "event_missed": 93,
+   "false_alert": 21,
+   "checkin_no_event": 0,
+   "event_caught": 0.8293577981651377,
+   "event_direct": 0.8293577981651377,
+   "false_alerts_per_hour": 4.710315591144607,
+   "checkins_per_hour": 0.0,
+   "false_alerts_avoided_vs_single_threshold": null,
+   "lo": 0.7,
+   "hi": 0.7
+  },
+  "sketch 13: ask 0.50-0.80, alert >= 0.80": {
+   "events": 545,
+   "non_events": 1659,
+   "event_alert": 422,
+   "event_checkin": 66,
+   "event_missed": 57,
+   "false_alert": 13,
+   "checkin_no_event": 19,
+   "event_caught": 0.8954128440366973,
+   "event_direct": 0.7743119266055046,
+   "false_alerts_per_hour": 2.9159096516609466,
+   "checkins_per_hour": 4.261714106273692,
+   "false_alerts_avoided_vs_single_threshold": null,
+   "lo": 0.5,
+   "hi": 0.8
+  },
+  "ask 0.20-0.70, alert >= 0.70 (Hermes-style)": {
+   "events": 545,
+   "non_events": 1659,
+   "event_alert": 452,
+   "event_checkin": 70,
+   "event_missed": 23,
+   "false_alert": 21,
+   "checkin_no_event": 71,
+   "event_caught": 0.9577981651376147,
+   "event_direct": 0.8293577981651377,
+   "false_alerts_per_hour": 4.710315591144607,
+   "checkins_per_hour": 15.925352712917478,
+   "false_alerts_avoided_vs_single_threshold": null,
+   "lo": 0.2,
+   "hi": 0.7
+  }
+ },
+ "chosen_gate_LOSO": {
+  "events": 545,
+  "non_events": 1659,
+  "event_alert": 443,
+  "event_checkin": 98,
+  "event_missed": 4,
+  "false_alert": 25,
+  "checkin_no_event": 264,
+  "event_caught": 0.9926605504587156,
+  "event_direct": 0.8128440366972477,
+  "false_alerts_per_hour": 5.607518560886436,
+  "checkins_per_hour": 59.215396002960766,
+  "false_alerts_avoided_vs_single_threshold": null,
+  "median_lo": 0.05,
+  "median_hi": 0.75
+ },
+ "chosen_gate_all_data": {
+  "lo": 0.05,
+  "hi": 0.75
+ },
+ "platt_constants_all_data": {
+  "A": 1.4161005719089679,
+  "B": -0.6360163054443867,
+  "clip": 0.0001
+ },
+ "cost_sensitivity": [
+  {
+   "missed_event_cost": 2,
+   "checkin_cost": 0.1,
+   "lo": 0.05,
+   "hi": 0.75,
+   "event_caught": 0.9926605504587156,
+   "event_direct": 0.8055045871559633,
+   "false_alerts_per_hour": 3.3645111365318616,
+   "checkins_per_hour": 61.45840342731534
+  },
+  {
+   "missed_event_cost": 2,
+   "checkin_cost": 0.25,
+   "lo": 0.2,
+   "hi": 0.75,
+   "event_caught": 0.9577981651376147,
+   "event_direct": 0.8055045871559633,
+   "false_alerts_per_hour": 3.3645111365318616,
+   "checkins_per_hour": 17.271157167530223
+  },
+  {
+   "missed_event_cost": 2,
+   "checkin_cost": 0.5,
+   "lo": 0.25,
+   "hi": 0.65,
+   "event_caught": 0.9486238532110092,
+   "event_direct": 0.8568807339449541,
+   "false_alerts_per_hour": 5.158917076015521,
+   "checkins_per_hour": 10.5421348944665
+  },
+  {
+   "missed_event_cost": 5,
+   "checkin_cost": 0.1,
+   "lo": 0.05,
+   "hi": 0.75,
+   "event_caught": 0.9926605504587156,
+   "event_direct": 0.8055045871559633,
+   "false_alerts_per_hour": 3.3645111365318616,
+   "checkins_per_hour": 61.45840342731534
+  },
+  {
+   "missed_event_cost": 5,
+   "checkin_cost": 0.25,
+   "lo": 0.05,
+   "hi": 0.75,
+   "event_caught": 0.9926605504587156,
+   "event_direct": 0.8055045871559633,
+   "false_alerts_per_hour": 3.3645111365318616,
+   "checkins_per_hour": 61.45840342731534
+  },
+  {
+   "missed_event_cost": 5,
+   "checkin_cost": 0.5,
+   "lo": 0.15,
+   "hi": 0.65,
+   "event_caught": 0.9651376146788991,
+   "event_direct": 0.8568807339449541,
+   "false_alerts_per_hour": 5.158917076015521,
+   "checkins_per_hour": 23.102976470852116
+  },
+  {
+   "missed_event_cost": 10,
+   "checkin_cost": 0.1,
+   "lo": 0.05,
+   "hi": 0.75,
+   "event_caught": 0.9926605504587156,
+   "event_direct": 0.8055045871559633,
+   "false_alerts_per_hour": 3.3645111365318616,
+   "checkins_per_hour": 61.45840342731534
+  },
+  {
+   "missed_event_cost": 10,
+   "checkin_cost": 0.25,
+   "lo": 0.05,
+   "hi": 0.75,
+   "event_caught": 0.9926605504587156,
+   "event_direct": 0.8055045871559633,
+   "false_alerts_per_hour": 3.3645111365318616,
+   "checkins_per_hour": 61.45840342731534
+  },
+  {
+   "missed_event_cost": 10,
+   "checkin_cost": 0.5,
+   "lo": 0.05,
+   "hi": 0.65,
+   "event_caught": 0.9926605504587156,
+   "event_direct": 0.8568807339449541,
+   "false_alerts_per_hour": 5.158917076015521,
+   "checkins_per_hour": 59.66399748783168
+  }
+ ]
+}
